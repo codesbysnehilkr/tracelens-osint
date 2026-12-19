@@ -118,10 +118,13 @@
     $$(".view").forEach((v) => v.classList.remove("active"));
     const target = $(`#view-${viewName}`);
     if (target) target.classList.add("active");
-    $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
+    $$(".chap-btn, .nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
     const [title, sub] = VIEW_META[viewName] || ["TraceLens", ""];
     $("#page-title").textContent = title;
     $("#page-subtitle").textContent = sub;
+    const chapNoMap = { scan: "01", results: "02", audit: "03", erasure: "04", history: "05", settings: "06", about: "07" };
+    if ($("#chapter-no")) $("#chapter-no").textContent = chapNoMap[viewName] || "01";
+    if (window.TraceLensMotion && target) window.TraceLensMotion.revealStagger(target);
 
     if (viewName === "erasure") {
       loadErasureRequests();
@@ -146,7 +149,7 @@
 
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    $("#theme-label").textContent = theme === "dark" ? "Archival Light" : "Obsidian Dark";
+    $("#theme-label").textContent = theme === "dark" ? "Light" : "Dark";
     const icon = $("#theme-icon");
     if (icon) {
       icon.innerHTML =
@@ -366,6 +369,16 @@
     renderReport(initialScan);
     updateProgressUI(initialScan.modules_completed, initialScan.modules_total, true);
 
+    if (window.TraceLensMotion) {
+      window.TraceLensMotion.setScanPulse(true);
+      window.TraceLensMotion.triggerPulse();
+    }
+    const recDot = $("#rec-dot");
+    const recLbl = $("#rec-label");
+    if (recDot) recDot.classList.add("is-live");
+    if (recLbl) recLbl.textContent = "SCAN";
+    if ($("#hud-status-text")) $("#hud-status-text").textContent = `SCANNING ${initialScan.target_masked}`;
+
     const es = new EventSource(`/api/scans/${encodeURIComponent(initialScan.id)}/stream`);
     state.eventSource = es;
 
@@ -402,6 +415,10 @@
       $("#active-scan-dot").classList.add("hidden");
       updateProgressUI(scan.modules_completed, scan.modules_total, false);
       renderReport(scan);
+      if (window.TraceLensMotion) window.TraceLensMotion.setScanPulse(false);
+      if ($("#rec-dot")) $("#rec-dot").classList.remove("is-live");
+      if ($("#rec-label")) $("#rec-label").textContent = "IDLE";
+      if ($("#hud-status-text")) $("#hud-status-text").textContent = `REPORT READY · EXPOSURE ${scan.exposure_score}/100`;
       toast(`Scan completed — Exposure ${scan.exposure_score}/100 (${scan.risk_level})`, "success");
     });
 
@@ -468,15 +485,21 @@
     const col = riskColor(scan.risk_level);
     arc.style.strokeDashoffset = String(offset);
     arc.style.stroke = col;
-    $("#gauge-score").textContent = String(scan.exposure_score);
+    if (window.TraceLensMotion && !isRunning) {
+      window.TraceLensMotion.animateNumber($("#gauge-score"), scan.exposure_score);
+      window.TraceLensMotion.animateNumber($("#kpi-breaches"), scan.breach_count);
+      window.TraceLensMotion.animateNumber($("#kpi-stealers"), scan.infostealer_count);
+      window.TraceLensMotion.animateNumber($("#kpi-accounts"), scan.account_count);
+    } else {
+      $("#gauge-score").textContent = String(scan.exposure_score);
+      $("#kpi-breaches").textContent = String(scan.breach_count);
+      $("#kpi-stealers").textContent = String(scan.infostealer_count);
+      $("#kpi-accounts").textContent = String(scan.account_count);
+    }
     $("#gauge-score").style.color = col;
     $("#gauge-risk").textContent = scan.risk_level;
     $("#gauge-risk").style.color = col;
 
-    // KPIs
-    $("#kpi-breaches").textContent = String(scan.breach_count);
-    $("#kpi-stealers").textContent = String(scan.infostealer_count);
-    $("#kpi-accounts").textContent = String(scan.account_count);
     $("#kpi-modules").textContent = `${scan.modules_completed}/${scan.modules_total}`;
     $("#kpi-duration").textContent = isRunning ? "Live streaming…" : `${scan.duration_ms} ms`;
 
@@ -1265,7 +1288,7 @@
 
   /* Bind Events */
   function bindEvents() {
-    $$(".nav-item").forEach((btn) => {
+    $$(".chap-btn, .nav-item").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!btn.disabled) switchView(btn.dataset.view);
       });
@@ -1429,4 +1452,20 @@
   bindEvents();
   loadHealth();
   loadModules();
+
+  if (window.TraceLensMotion) {
+    window.TraceLensMotion.initDotCanvas();
+    window.TraceLensMotion.initTimecode();
+    window.TraceLensMotion.initTerminal({
+      switchView,
+      toggleTheme: () => $("#theme-toggle").click(),
+      prefillAndFocusScan: (val) => {
+        switchView("scan");
+        $("#target-input").value = val;
+        scheduleDetect();
+        $("#target-input").focus();
+      },
+    });
+    window.TraceLensMotion.playLoader();
+  }
 })();
