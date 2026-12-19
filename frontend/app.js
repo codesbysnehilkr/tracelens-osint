@@ -786,7 +786,26 @@
     });
   }
 
+  function initReelRail() {
+    const vid = document.querySelector(".bg-video");
+    const fill = $("#reel-fill");
+    const label = $("#reel-chapter");
+    if (!vid || !fill || !label) return;
+    const sync = () => {
+      const dur = vid.duration || 20;
+      const t = vid.currentTime || 0;
+      fill.style.width = `${Math.min(100, (t / dur) * 100).toFixed(2)}%`;
+      if (t < 6.0) label.textContent = "01 · Home";
+      else if (t < 10.2) label.textContent = "02 · Router";
+      else if (t < 12.2) label.textContent = "03 · Signal";
+      else label.textContent = "04 · Exposure";
+    };
+    vid.addEventListener("timeupdate", sync);
+    vid.addEventListener("loadedmetadata", sync);
+  }
+
   initTheme();
   bindEvents();
+  initReelRail();
   loadModules();
 })();
