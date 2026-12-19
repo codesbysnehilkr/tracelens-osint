@@ -1,0 +1,16 @@
+services:
+  tracelens:
+    build: .
+    container_name: tracelens-osint
+    restart: unless-stopped
+    # Strictly bound to localhost on the host machine
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+      # Uncomment below after copying .env.example -> .env if using optional free-tier keys:
+      # - ./.env:/app/.env:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

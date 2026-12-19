@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TraceLens — Free OSINT Intelligence Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-a" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-b" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+            <circle cx="16" cy="16" r="12" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.7"/>
+            <circle cx="16" cy="16" r="7" stroke="currentColor" stroke-width="2"/>
+            <circle cx="16" cy="16" r="2.5" fill="currentColor"/>
+            <path d="M16 2v4M16 26v4M2 16h4M26 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">TraceLens</div>
+          <div class="brand-sub">OSINT Workbench</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-item active" data-view="scan" id="nav-scan">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/></svg>
+          <span>New Scan</span>
+        </button>
+        <button class="nav-item" data-view="results" id="nav-results" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg>
+          <span>Active Report</span>
+          <span class="nav-dot hidden" id="active-scan-dot"></span>
+        </button>
+        <button class="nav-item" data-view="history" id="nav-history">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+          <span>Scan History</span>
+        </button>
+        <button class="nav-item" data-view="settings" id="nav-settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .69.4 1.31 1.02 1.6.28.13.6.2.91.2H21a2 2 0 1 1 0 4h-.09c-.31 0-.63.07-.91.2-.62.29-1.02.91-1.02 1.6z"/></svg>
+          <span>Settings &amp; Free Keys</span>
+        </button>
+        <button class="nav-item" data-view="about" id="nav-about">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+          <span>About &amp; Ethics</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-chip">
+          <span class="pulse-dot"></span>
+          <span>127.0.0.1 · Local Only</span>
+        </div>
+        <div class="tier-note">100% Free OSINT Sources</div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme">
+          <span id="theme-icon" aria-hidden="true">☀</span>
+          <span id="theme-label">Switch to Light</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div>
+          <h1 class="page-title" id="page-title">New Investigation</h1>
+          <p class="page-subtitle" id="page-subtitle">Enter an email address or phone number to run free, live OSINT reconnaissance.</p>
+        </div>
+        <div class="topbar-badges">
+          <span class="badge badge-cyan" id="health-badge">Connecting…</span>
+        </div>
+      </header>
+
+      <!-- VIEW 1: NEW SCAN -->
+      <section class="view active" id="view-scan">
+        <div class="hero-card">
+          <div class="hero-glow-line"></div>
+          <form id="scan-form" autocomplete="off">
+            <div class="mode-pills" role="group" aria-label="Target type selector">
+              <button type="button" class="mode-pill active" data-mode="auto">Auto-Detect</button>
+              <button type="button" class="mode-pill" data-mode="email">Email Address</button>
+              <button type="button" class="mode-pill" data-mode="phone">Phone Number</button>
+            </div>
+
+            <div class="input-row">
+              <div class="input-wrap">
+                <svg class="input-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input
+                  type="text"
+                  id="target-input"
+                  class="target-input"
+                  placeholder="student@college.ac.in, name@gmail.com or +91 98765 43210"
+                  spellcheck="false"
+                  required
+                />
+                <span class="detect-chip hidden" id="detect-chip"></span>
+              </div>
+
+              <select id="phone-region" class="region-select hidden" aria-label="Default phone country code">
+                <option value="IN" selected>IN (+91)</option>
+                <option value="US">US (+1)</option>
+                <option value="GB">GB (+44)</option>
+                <option value="CA">CA (+1)</option>
+                <option value="AU">AU (+61)</option>
+                <option value="DE">DE (+49)</option>
+                <option value="FR">FR (+33)</option>
+                <option value="SG">SG (+65)</option>
+                <option value="AE">AE (+971)</option>
+                <option value="JP">JP (+81)</option>
+                <option value="BR">BR (+55)</option>
+              </select>
+
+              <button type="submit" class="btn btn-primary btn-lg" id="start-scan-btn">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                <span>Run OSINT Scan</span>
+              </button>
+            </div>
+
+            <div class="detect-hint" id="detect-hint">
+              Detects email vs. phone automatically. Normalized locally before any lookup runs.
+            </div>
+
+            <div class="consent-bar">
+              <label class="checkbox-label">
+                <input type="checkbox" id="consent-checkbox" />
+                <span>I confirm I own this email/phone number or have explicit authorization to perform passive OSINT checks on it.</span>
+              </label>
+              <label class="checkbox-label compact">
+                <input type="checkbox" id="cache-checkbox" checked />
+                <span>Use local cache (saves free rate limits)</span>
+              </label>
+            </div>
+          </form>
+        </div>
+
+        <!-- Module Selector Panel -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Collector Modules</h2>
+              <p class="panel-desc" id="module-panel-desc">Choose which free collectors to run. No paid API keys are used anywhere in TraceLens.</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-select-all">Select All</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-select-recommended">Keyless Only</button>
+            </div>
+          </div>
+
+          <div class="module-grid" id="module-grid">
+            <div class="empty-inline">Loading free collector registry…</div>
+          </div>
+        </div>
+
+        <!-- Quick Capabilities Strip -->
+        <div class="cap-grid">
+          <div class="cap-card">
+            <div class="cap-icon cyan">01</div>
+            <h3>Breach &amp; Infostealer Intel</h3>
+            <p>Queries XposedOrNot, LeakCheck Public, and Hudson Rock Cavalier — free, keyless, metadata only (never passwords).</p>
+          </div>
+          <div class="cap-card">
+            <div class="cap-icon indigo">02</div>
+            <h3>Accounts &amp; Open-Source CLIs</h3>
+            <p>Runs Gravatar, OpenPGP, GitHub, EmailRep, Holehe (115+ sites), Socialscan, Sherlock (opt-in prefix pivot), and Ignorant for phones.</p>
+          </div>
+          <div class="cap-card">
+            <div class="cap-icon emerald">03</div>
+            <h3>Domain &amp; Telecom Posture</h3>
+            <p>Combines MX/SPF/DMARC/DKIM, RDAP, system <code>whois</code>, and <code>openssl</code> TLS/OCSP checks with offline <code>libphonenumber</code> &amp; optional <code>phoneinfoga</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: ACTIVE REPORT / LIVE STREAM -->
+      <section class="view" id="view-results">
+        <!-- Live Progress Banner -->
+        <div class="progress-banner hidden" id="progress-banner">
+          <div class="progress-top">
+            <div class="progress-status">
+              <span class="spinner" aria-hidden="true"></span>
+              <strong id="progress-label">Running OSINT collectors…</strong>
+              <span class="mono muted" id="progress-count">0 / 0</span>
+            </div>
+            <button type="button" class="btn btn-danger btn-sm" id="cancel-scan-btn">Cancel Scan</button>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+          <div class="live-chips" id="live-chips"></div>
+        </div>
+
+        <!-- Executive Report Header -->
+        <div class="report-hero" id="report-hero">
+          <div class="report-meta">
+            <div class="report-type-row">
+              <span class="badge badge-indigo" id="report-type-badge">EMAIL</span>
+              <span class="badge badge-muted mono" id="report-status-badge">COMPLETED</span>
+              <span class="mono muted small" id="report-timestamp"></span>
+            </div>
+            <div class="target-display-row">
+              <span class="target-display mono" id="report-target-text">—</span>
+              <button type="button" class="btn btn-ghost btn-xs" id="toggle-mask-btn">Mask</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="copy-target-btn">Copy</button>
+            </div>
+            <div class="report-sub mono small muted" id="report-sub-meta"></div>
+
+            <div class="export-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="export-html-btn">Open Printable Report</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="export-json-btn">Export JSON</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="export-csv-btn">Export CSV</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="new-scan-from-report-btn">New Scan</button>
+            </div>
+          </div>
+
+          <div class="gauge-card">
+            <svg viewBox="0 0 160 160" class="gauge-svg" aria-label="Exposure score gauge">
+              <circle cx="80" cy="80" r="64" class="gauge-track"/>
+              <circle cx="80" cy="80" r="64" class="gauge-arc" id="gauge-arc" stroke-dasharray="402.12" stroke-dashoffset="402.12"/>
+            </svg>
+            <div class="gauge-center">
+              <div class="gauge-score mono" id="gauge-score">0</div>
+              <div class="gauge-max">/ 100</div>
+              <div class="gauge-risk" id="gauge-risk">Minimal</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Unique Breaches</span>
+            <strong class="kpi-val mono rose" id="kpi-breaches">0</strong>
+            <span class="kpi-sub">XposedOrNot + LeakCheck</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Infostealer Logs</span>
+            <strong class="kpi-val mono amber" id="kpi-stealers">0</strong>
+            <span class="kpi-sub">Hudson Rock Cavalier</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Accounts &amp; Profiles</span>
+            <strong class="kpi-val mono cyan" id="kpi-accounts">0</strong>
+            <span class="kpi-sub">Public + Holehe signals</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Collectors Completed</span>
+            <strong class="kpi-val mono emerald" id="kpi-modules">0/0</strong>
+            <span class="kpi-sub" id="kpi-duration">0 ms</span>
+          </div>
+        </div>
+
+        <!-- Report Tabs -->
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="overview" role="tab">Overview</button>
+          <button class="tab" data-tab="breaches" role="tab">Breaches &amp; Leaks <span class="tab-count" id="tc-breaches">0</span></button>
+          <button class="tab" data-tab="accounts" role="tab">Accounts &amp; Services <span class="tab-count" id="tc-accounts">0</span></button>
+          <button class="tab" data-tab="infra" role="tab">Domain &amp; Telecom <span class="tab-count" id="tc-infra">0</span></button>
+          <button class="tab" data-tab="dorks" role="tab">Pivot Links <span class="tab-count" id="tc-dorks">0</span></button>
+          <button class="tab" data-tab="remediation" role="tab">Remediation <span class="tab-count" id="tc-remediation">0</span></button>
+        </div>
+
+        <div class="tab-panel active" id="tab-overview"></div>
+        <div class="tab-panel" id="tab-breaches"></div>
+        <div class="tab-panel" id="tab-accounts"></div>
+        <div class="tab-panel" id="tab-infra"></div>
+        <div class="tab-panel" id="tab-dorks"></div>
+        <div class="tab-panel" id="tab-remediation"></div>
+      </section>
+
+      <!-- VIEW 3: HISTORY -->
+      <section class="view" id="view-history">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Local Scan History</h2>
+              <p class="panel-desc">Stored strictly on your machine in SQLite (<code>data/tracelens.db</code>).</p>
+            </div>
+            <div class="panel-actions">
+              <input type="search" id="history-search" class="text-input sm" placeholder="Filter by email, phone, type…" />
+              <button type="button" class="btn btn-ghost btn-sm" id="history-mask-toggle">Mask Targets</button>
+              <button type="button" class="btn btn-danger btn-sm" id="clear-history-btn">Clear All</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Target</th>
+                  <th>Type</th>
+                  <th>Score</th>
+                  <th>Breaches</th>
+                  <th>Accounts</th>
+                  <th>Status</th>
+                  <th>Timestamp</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody">
+                <tr><td colspan="8" class="empty-cell">No scans yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: SETTINGS & FREE KEYS -->
+      <section class="view" id="view-settings">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Optional Free-Tier API Keys</h2>
+              <p class="panel-desc">Every core check works with <strong>zero keys</strong>. Add optional free-tier keys below only if you want higher rate limits or live phone carrier checks. Saved locally to <code>.env</code> (mode <code>0600</code>, gitignored).</p>
+            </div>
+            <span class="badge badge-emerald">100% Free Tier</span>
+          </div>
+
+          <form id="settings-form">
+            <div class="key-list" id="settings-key-list"></div>
+
+            <div class="divider"></div>
+            <h3 class="sub-heading">Runtime &amp; Rate-Limit Defaults</h3>
+            <div class="settings-grid">
+              <label class="field">
+                <span>Default Phone Region</span>
+                <select id="set-phone-region" class="text-input">
+                  <option value="IN" selected>IN (+91)</option>
+                  <option value="US">US (+1)</option>
+                  <option value="GB">GB (+44)</option>
+                  <option value="CA">CA (+1)</option>
+                  <option value="AU">AU (+61)</option>
+                  <option value="DE">DE (+49)</option>
+                  <option value="FR">FR (+33)</option>
+                  <option value="SG">SG (+65)</option>
+                  <option value="AE">AE (+971)</option>
+                  <option value="JP">JP (+81)</option>
+                  <option value="BR">BR (+55)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Module Timeout (seconds)</span>
+                <input type="number" id="set-timeout" class="text-input mono" min="5" max="90" />
+              </label>
+              <label class="field">
+                <span>Cache TTL (minutes, 0 = off)</span>
+                <input type="number" id="set-cache-ttl" class="text-input mono" min="0" max="1440" />
+              </label>
+              <label class="field">
+                <span>Holehe Timeout Cap (seconds)</span>
+                <input type="number" id="set-holehe-timeout" class="text-input mono" min="8" max="90" />
+              </label>
+              <label class="field">
+                <span>Holehe Max Concurrency</span>
+                <input type="number" id="set-holehe-concurrency" class="text-input mono" min="1" max="30" />
+              </label>
+            </div>
+
+            <div class="form-footer">
+              <button type="submit" class="btn btn-primary">Save Settings</button>
+              <button type="button" class="btn btn-ghost" id="clear-cache-btn">Clear Cache (<span id="cache-count-label">0</span> entries)</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Open-Source Linux / CLI Tools</h2>
+              <p class="panel-desc">TraceLens safely invokes installed open-source utilities via <code>exec</code> (never shell interpolation) and degrades gracefully if an optional tool is missing.</p>
+            </div>
+            <span class="badge badge-cyan" id="tools-summary-badge">Checking…</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tool</th>
+                  <th>Status</th>
+                  <th>Purpose</th>
+                  <th>Binary / Install Hint</th>
+                </tr>
+              </thead>
+              <tbody id="tools-tbody">
+                <tr><td colspan="4" class="empty-cell">Detecting installed CLI tools…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: ABOUT & ETHICS -->
+      <section class="view" id="view-about">
+        <div class="about-grid">
+          <div class="panel">
+            <h2 class="panel-title">Methodology: OSINT (Not OCSP)</h2>
+            <p class="body-text">
+              <strong>OSINT (Open-Source Intelligence)</strong> gathers and correlates publicly available information tied to an identifier (email or phone number). By contrast, <em>OCSP (Online Certificate Status Protocol)</em> checks whether a TLS/SSL certificate has been revoked.
+            </p>
+            <p class="body-text">
+              TraceLens runs modular collectors concurrently with strict timeouts, caches completed responses locally in SQLite to respect free API quotas, and computes an explainable 0–100 exposure score strictly from observed evidence.
+            </p>
+            <h3 class="sub-heading">Confidence &amp; Honesty Guarantees</h3>
+            <ul class="bullet-list">
+              <li><strong>No fabricated results:</strong> Rate-limited, timed-out, or unconfigured collectors display their exact status instead of pretending a target is clean.</li>
+              <li><strong>No plaintext secrets:</strong> Breach and infostealer modules expose metadata (dates, breach names, exposed categories) only — password values are intentionally excluded.</li>
+              <li><strong>Real limits noted clearly:</strong> OSINT cannot read private Google OAuth app lists, and free automated phone-breach APIs are scarce due to privacy laws (GDPR/CCPA).</li>
+              <li><strong>Safe registration checks:</strong> Holehe runs with <code>nopasswordrecovery</code> filtering to avoid noisy password-reset emails/SMS triggers.</li>
+            </ul>
+          </div>
+
+          <div class="panel">
+            <h2 class="panel-title">Ethical &amp; Legal Use (India Focus)</h2>
+            <div class="callout-info">
+              Use TraceLens strictly for <strong>your own accounts</strong>, <strong>authorized security assessments</strong>, or <strong>educational research with explicit permission</strong>. Under India's <strong>Information Technology Act, 2000</strong> (Sections 43, 66 &amp; 72A) and the <strong>Digital Personal Data Protection (DPDP) Act, 2023</strong>, unauthorized access, harassment, or misuse of personal data carries legal penalties.
+            </div>
+            <h3 class="sub-heading">India-Ready OSINT &amp; Remediation</h3>
+            <ul class="bullet-list">
+              <li><strong>Default <code>+91</code> Telecom Support:</strong> Parses 10-digit mobile numbers, <code>0</code>-prefixed numbers, <code>+91</code> E.164, Indian landlines/STD codes, <code>1800</code> toll-free, IST timezone (<code>Asia/Kolkata</code>), and highlights Indian Mobile Number Portability (MNP) caveats for Airtel, Jio, Vi, and BSNL.</li>
+              <li><strong>Indian Domains &amp; Providers:</strong> Direct NIXI WHOIS lookup (<code>whois.nixiregistry.in</code>) for <code>.in</code>, <code>.ac.in</code>, <code>.edu.in</code>, <code>.co.in</code>, and <code>.gov.in</code> domains, plus Rediffmail, Yahoo India, Zoho India, and Sify classification.</li>
+              <li><strong>Official Indian Cyber Safety Portals:</strong> Direct pivot links to <strong>Sanchar Saathi</strong> (TAFCOP/Chakshu — <code>sancharsaathi.gov.in</code>), <strong>TRAI</strong>, and the <strong>National Cyber Crime Portal</strong> (<code>cybercrime.gov.in</code>, helpline <strong>1930</strong>).</li>
+            </ul>
+            <h3 class="sub-heading" style="margin-top:16px">100% Free Source Architecture</h3>
+            <ul class="bullet-list">
+              <li><strong>Keyless Email Sources:</strong> XposedOrNot, LeakCheck Public, Hudson Rock Cavalier, Gravatar v3/MD5, OpenPGP Keyservers, GitHub Public Search, EmailRep.io, Holehe, Socialscan, Sherlock (opt-in prefix pivot), DNS (MX/SPF/DMARC/DKIM), RDAP, <code>whois</code> CLI, <code>openssl</code> TLS/OCSP CLI, and Kickbox disposable check.</li>
+              <li><strong>Keyless Phone Sources:</strong> Offline <code>libphonenumber</code> metadata parsing, Ignorant (Amazon/Instagram/Snapchat presence), optional <code>phoneinfoga</code> binary, and passive multi-format search &amp; messaging deep links.</li>
+              <li><strong>Optional Free-Tier Keys:</strong> EmailRep, GitHub PAT, Veriphone, Abstract Phone Validation, Numverify — never required.</li>
+              <li><strong>Excluded Paid Services:</strong> Have I Been Pwned API v3 (paid) is replaced with free web link-outs so the tool remains zero-cost.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
