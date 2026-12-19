@@ -51,7 +51,9 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self'; "
-            "style-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "media-src 'self'; "
             "img-src 'self' data: https://www.gravatar.com https://*.gravatar.com https://avatars.githubusercontent.com; "
             "connect-src 'self'; "
             "frame-ancestors 'none'; "

@@ -90,7 +90,7 @@
   }
 
   function initTheme() {
-    applyTheme(localStorage.getItem("tracelens_theme") || "light");
+    applyTheme(localStorage.getItem("tracelens_theme") || "dark");
     $("#theme-toggle").addEventListener("click", () => {
       const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
       applyTheme(next);
@@ -768,89 +768,9 @@
       toast(`Cleared ${r.cleared_entries}`);
       loadSettings();
     });
-
-    const cta = $("#story-cta");
-    if (cta) {
-      cta.addEventListener("click", () => {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        setTimeout(() => $("#target-input").focus(), 420);
-      });
-    }
-  }
-
-  /* Apple-style scroll-scrubbed zoom narrative: Family -> Router -> Hacker */
-  function initScrollStory() {
-    const wrap = $("#story-scroll");
-    const lFam = $("#sl-family"), lRtr = $("#sl-router"), lHck = $("#sl-hacker");
-    const cFam = $("#sc-family"), cRtr = $("#sc-router"), cHck = $("#sc-hacker");
-    if (!wrap || !lFam || !lRtr || !lHck) return;
-
-    const imgFam = lFam.querySelector("img");
-    const imgRtr = lRtr.querySelector("img");
-    const imgHck = lHck.querySelector("img");
-    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    const clamp = (v) => Math.max(0, Math.min(1, v));
-    const lerp = (a, b, t) => a + (b - a) * t;
-    const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-
-    function apply(p) {
-      // Beat 1: Family (0..0.42), zooms smoothly toward router on credenza (origin 73% 43%)
-      const famOut = clamp((p - 0.28) / 0.14);
-      const famOp = 1 - famOut;
-      const famZoom = lerp(1.0, 2.05, easeInOut(clamp(p / 0.42)));
-      lFam.style.opacity = famOp.toFixed(3);
-      imgFam.style.transform = `scale(${famZoom.toFixed(3)})`;
-      cFam.style.opacity = (clamp(1 - (p - 0.18) / 0.14)).toFixed(3);
-      cFam.style.transform = `translateX(-50%) translateY(${lerp(0, -18, clamp((p - 0.18) / 0.14)).toFixed(1)}px)`;
-
-      // Beat 2: Router macro (0.28..0.76), zooms deep into glowing amber/red LED (origin 54% 66%)
-      const rtrIn = clamp((p - 0.26) / 0.14);
-      const rtrOut = clamp((p - 0.62) / 0.14);
-      const rtrOp = rtrIn * (1 - rtrOut);
-      const rtrZoom = lerp(1.0, 2.15, easeInOut(clamp((p - 0.26) / 0.5)));
-      lRtr.style.opacity = rtrOp.toFixed(3);
-      imgRtr.style.transform = `scale(${rtrZoom.toFixed(3)})`;
-      const cRtrOp = clamp((p - 0.34) / 0.1) * (1 - clamp((p - 0.58) / 0.1));
-      cRtr.style.opacity = cRtrOp.toFixed(3);
-      cRtr.style.transform = `translateX(-50%) translateY(${lerp(16, 0, clamp((p - 0.34) / 0.12)).toFixed(1)}px)`;
-
-      // Beat 3: Hacker silhouette reveal (0.62..1.0), settles gently from 1.09 -> 1.0
-      const hckIn = clamp((p - 0.60) / 0.16);
-      const hckZoom = lerp(1.09, 1.0, easeInOut(clamp((p - 0.60) / 0.4)));
-      lHck.style.opacity = hckIn.toFixed(3);
-      imgHck.style.transform = `scale(${hckZoom.toFixed(3)})`;
-      const cHckOp = clamp((p - 0.70) / 0.14);
-      cHck.style.opacity = cHckOp.toFixed(3);
-      cHck.style.transform = `translateX(-50%) translateY(${lerp(18, 0, cHckOp).toFixed(1)}px)`;
-    }
-
-    if (reduced) {
-      apply(0.0);
-      return;
-    }
-
-    let ticking = false;
-    function update() {
-      ticking = false;
-      const rect = wrap.getBoundingClientRect();
-      const total = Math.max(1, wrap.offsetHeight - window.innerHeight);
-      const progress = clamp(-rect.top / total);
-      apply(progress);
-    }
-
-    apply(0);
-    window.addEventListener("scroll", () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
-      }
-    }, { passive: true });
-    window.addEventListener("resize", update);
   }
 
   initTheme();
   bindEvents();
-  initScrollStory();
   loadModules();
 })();

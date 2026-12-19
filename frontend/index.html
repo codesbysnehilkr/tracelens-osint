@@ -1,21 +1,22 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>TraceLens</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%231d1d1f' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%230071e3'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#050505" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050505'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23e8ff3a'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <button type="button" class="brand" id="brand-home" aria-label="TraceLens home">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
-          <circle cx="12" cy="12" r="3.2" fill="var(--accent)"/>
-        </svg>
-        <span>TraceLens</span>
+        <span class="brand-sq" aria-hidden="true"></span>
+        <span>TRACELENS</span>
       </button>
 
       <nav class="nav" aria-label="Primary">
@@ -27,9 +28,9 @@
         <button class="nav-link" data-view="settings" id="nav-settings">Settings</button>
       </nav>
 
-      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle appearance">
-        <svg id="theme-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle theme">
+        <svg id="theme-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
         </svg>
       </button>
     </div>
@@ -39,34 +40,41 @@
     <!-- SCAN -->
     <section class="view active" id="view-scan">
       <div class="hero-stage">
-        <div class="hero-ambient" aria-hidden="true">
-          <img src="/static/media/01-family.jpg" alt="" class="hero-ambient-img img-light" />
-          <img src="/static/media/03-hacker.jpg" alt="" class="hero-ambient-img img-dark" />
+        <div class="hero-media" aria-hidden="true">
+          <video
+            class="bg-video"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="auto"
+            poster="/static/media/01-family.jpg"
+          >
+            <source src="/static/media/bg-story.mp4" type="video/mp4" />
+          </video>
           <div class="hero-scrim"></div>
         </div>
 
         <div class="hero">
-          <h1 class="hero-title">TraceLens</h1>
-          <p class="hero-sub">Check breaches, linked accounts, and public exposure for an email or phone number. Private, local, and free.</p>
+          <h1 class="hero-title">TRACE <span class="serif-em">every</span> <span class="volt">FOOTPRINT.</span></h1>
+          <p class="hero-sub">Free, local OSINT for emails and Indian (+91) phone numbers.</p>
 
           <form id="scan-form" class="search-form" autocomplete="off">
-            <div class="search-pill">
+            <div class="search-bar">
               <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <input
                 type="text"
                 id="target-input"
                 class="search-input"
-                placeholder="Email or phone number (+91)"
+                placeholder="email or +91 phone"
                 spellcheck="false"
                 required
               />
               <span class="detect-tag hidden" id="detect-chip"></span>
-              <button type="submit" class="btn-primary pill-btn" id="start-scan-btn">Check</button>
+              <button type="submit" class="btn-primary scan-btn" id="start-scan-btn">Scan →</button>
             </div>
 
-            <div class="search-meta">
-              <span class="meta-hint" id="detect-hint"></span>
-            </div>
+            <div class="search-meta" id="detect-hint"></div>
 
             <div class="consent-row">
               <label class="check">
@@ -75,8 +83,8 @@
               </label>
 
               <button type="button" class="text-btn" id="options-toggle" aria-expanded="false">
-                Options
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+                Sources
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
               </button>
             </div>
 
@@ -89,22 +97,22 @@
                 </div>
 
                 <select id="phone-region" class="select-sm" aria-label="Phone country code">
-                  <option value="IN" selected>India (+91)</option>
-                  <option value="US">United States (+1)</option>
-                  <option value="GB">United Kingdom (+44)</option>
-                  <option value="CA">Canada (+1)</option>
-                  <option value="AU">Australia (+61)</option>
-                  <option value="DE">Germany (+49)</option>
-                  <option value="FR">France (+33)</option>
-                  <option value="SG">Singapore (+65)</option>
-                  <option value="AE">UAE (+971)</option>
-                  <option value="JP">Japan (+81)</option>
-                  <option value="BR">Brazil (+55)</option>
+                  <option value="IN" selected>IN (+91)</option>
+                  <option value="US">US (+1)</option>
+                  <option value="GB">GB (+44)</option>
+                  <option value="CA">CA (+1)</option>
+                  <option value="AU">AU (+61)</option>
+                  <option value="DE">DE (+49)</option>
+                  <option value="FR">FR (+33)</option>
+                  <option value="SG">SG (+65)</option>
+                  <option value="AE">AE (+971)</option>
+                  <option value="JP">JP (+81)</option>
+                  <option value="BR">BR (+55)</option>
                 </select>
 
                 <label class="check compact">
                   <input type="checkbox" id="cache-checkbox" checked />
-                  <span>Use local cache</span>
+                  <span>Cache</span>
                 </label>
               </div>
 
@@ -112,50 +120,14 @@
                 <span class="label-muted" id="module-panel-desc">Sources</span>
                 <div class="inline-actions">
                   <button type="button" class="link-btn" id="btn-select-all">All</button>
-                  <button type="button" class="link-btn" id="btn-select-recommended">Keyless only</button>
+                  <button type="button" class="link-btn" id="btn-select-recommended">Keyless</button>
                 </div>
               </div>
               <div class="source-list" id="module-grid"></div>
             </div>
           </form>
-
-          <p class="scroll-cue">Scroll to see why it matters ↓</p>
         </div>
       </div>
-
-      <!-- Apple-style scroll-scrubbed zoom narrative: Family -> Router -> Unseen connection -->
-      <div class="story-scroll" id="story-scroll" aria-label="Privacy visual story">
-        <div class="story-sticky">
-          <div class="story-layer" id="sl-family">
-            <img src="/static/media/01-family.jpg" alt="A family relaxing at home while a Wi-Fi router sits quietly on the table" />
-            <div class="story-vignette"></div>
-          </div>
-          <div class="story-layer" id="sl-router">
-            <img src="/static/media/02-router.jpg" alt="Close-up of a home Wi-Fi router with a glowing amber indicator light" />
-            <div class="story-vignette"></div>
-          </div>
-          <div class="story-layer" id="sl-hacker">
-            <img src="/static/media/03-hacker.jpg" alt="An unseen person working on a laptop in a dark room" />
-            <div class="story-vignette dark"></div>
-          </div>
-
-          <div class="story-caption" id="sc-family">
-            <h2>Every account starts at home.</h2>
-            <p>One email or phone number ties together your family’s devices, banking, and everyday logins.</p>
-          </div>
-          <div class="story-caption" id="sc-router">
-            <h2>Until something connects quietly.</h2>
-            <p>A single leaked password or forgotten registration can leave a door open.</p>
-          </div>
-          <div class="story-caption" id="sc-hacker">
-            <h2>See what’s exposed.</h2>
-            <p>Know your public footprint before someone else does.</p>
-            <button type="button" class="btn-primary pill-btn" id="story-cta">Check yours</button>
-          </div>
-        </div>
-      </div>
-
-      <p class="footnote">Runs on 127.0.0.1 · India (+91) defaults · Free open-source tools · No paid APIs</p>
     </section>
 
     <!-- REPORT -->
@@ -231,23 +203,18 @@
           <h1 class="section-title">Domain Audit</h1>
           <p class="section-sub">Check saved-login domains from Chrome, Brave, Edge, Firefox, or Bitwarden against public breaches. Passwords are discarded immediately in memory.</p>
         </div>
-
         <div class="group-card">
           <div class="audit-top">
             <label class="btn-subtle" for="audit-file-input">Choose CSV</label>
             <input type="file" id="audit-file-input" accept=".csv,.txt" class="hidden" />
-            <span class="muted small" id="audit-file-label">or paste domains below</span>
+            <span class="muted small mono" id="audit-file-label">or paste domains below</span>
           </div>
           <textarea id="audit-textarea" class="input-area" rows="5" placeholder="linkedin.com&#10;canva.com&#10;adobe.com"></textarea>
           <div class="form-row-end">
-            <label class="check compact">
-              <input type="checkbox" id="audit-refresh-checkbox" />
-              <span>Refresh catalog</span>
-            </label>
+            <label class="check compact"><input type="checkbox" id="audit-refresh-checkbox" /><span>Refresh catalog</span></label>
             <button type="button" class="btn-primary" id="run-audit-btn">Check domains</button>
           </div>
         </div>
-
         <div id="audit-results-wrap"></div>
       </div>
     </section>
@@ -259,7 +226,6 @@
           <h1 class="section-title">Data Erasure</h1>
           <p class="section-sub">Draft removal requests under India’s DPDP Act, 2023 (§12 &amp; §13), GDPR, or CCPA. Review and send from your own mail app.</p>
         </div>
-
         <form id="erasure-form" class="group-card form-grid">
           <label class="field"><span>Service</span><input type="text" id="er-service" class="input" placeholder="Truecaller, LinkedIn, Canva" required /></label>
           <label class="field"><span>Domain</span><input type="text" id="er-domain" class="input" placeholder="truecaller.com" /></label>
@@ -275,15 +241,11 @@
           <label class="field"><span>Privacy / DPO email (optional)</span><input type="email" id="er-recipient" class="input" placeholder="Verify on official policy" /></label>
           <label class="field"><span>Full name (optional)</span><input type="text" id="er-name" class="input" placeholder="For signature" /></label>
           <label class="field span-2"><span>Context (optional)</span><input type="text" id="er-context" class="input" placeholder="e.g., 2023 breach exposure" /></label>
-          <div class="span-2 form-row-end">
-            <button type="submit" class="btn-primary">Create draft</button>
-          </div>
+          <div class="span-2 form-row-end"><button type="submit" class="btn-primary">Create draft</button></div>
         </form>
-
         <h3 class="list-heading">Saved requests</h3>
         <div id="erasure-list" class="group-list"></div>
-
-        <h3 class="list-heading">Account deletion pages</h3>
+        <h3 class="list-heading">Deletion pages</h3>
         <div id="erasure-directory" class="group-list"></div>
       </div>
     </section>
@@ -294,7 +256,7 @@
         <div class="section-head row-between">
           <div>
             <h1 class="section-title">History</h1>
-            <p class="section-sub">Stored locally on this computer.</p>
+            <p class="section-sub">Stored locally in SQLite.</p>
           </div>
           <div class="inline-actions">
             <input type="search" id="history-search" class="input input-sm" placeholder="Filter" />
@@ -311,29 +273,27 @@
       <div class="narrow">
         <div class="section-head">
           <h1 class="section-title">Settings</h1>
-          <p class="section-sub">Everything works free with no API keys. Optional free-tier keys are stored locally in <code>.env</code>.</p>
+          <p class="section-sub">Free with zero API keys. Optional free-tier keys save locally to <code>.env</code>.</p>
         </div>
-
         <form id="settings-form">
           <h3 class="list-heading">Optional free-tier keys</h3>
           <div id="settings-key-list" class="group-list"></div>
-
           <h3 class="list-heading">Defaults</h3>
           <div class="group-card form-grid">
             <label class="field">
               <span>Phone region</span>
               <select id="set-phone-region" class="input">
-                <option value="IN" selected>India (+91)</option>
-                <option value="US">United States (+1)</option>
-                <option value="GB">United Kingdom (+44)</option>
-                <option value="CA">Canada (+1)</option>
-                <option value="AU">Australia (+61)</option>
-                <option value="DE">Germany (+49)</option>
-                <option value="FR">France (+33)</option>
-                <option value="SG">Singapore (+65)</option>
-                <option value="AE">UAE (+971)</option>
-                <option value="JP">Japan (+81)</option>
-                <option value="BR">Brazil (+55)</option>
+                <option value="IN" selected>IN (+91)</option>
+                <option value="US">US (+1)</option>
+                <option value="GB">GB (+44)</option>
+                <option value="CA">CA (+1)</option>
+                <option value="AU">AU (+61)</option>
+                <option value="DE">DE (+49)</option>
+                <option value="FR">FR (+33)</option>
+                <option value="SG">SG (+65)</option>
+                <option value="AE">AE (+971)</option>
+                <option value="JP">JP (+81)</option>
+                <option value="BR">BR (+55)</option>
               </select>
             </label>
             <label class="field"><span>Timeout (s)</span><input type="number" id="set-timeout" class="input" min="5" max="90" /></label>
@@ -346,14 +306,12 @@
             <button type="submit" class="btn-primary">Save</button>
           </div>
         </form>
-
         <h3 class="list-heading">Installed tools</h3>
         <div id="tools-list" class="group-list"></div>
-
-        <h3 class="list-heading">About</h3>
+        <h3 class="list-heading">Ethics &amp; Scope</h3>
         <div class="group-card prose-card">
-          <p><strong>TraceLens</strong> uses <strong>OSINT</strong> (Open-Source Intelligence) rather than OCSP (certificate revocation). It reports rate limits and gaps honestly, discards passwords immediately, and never bypasses authentication or CAPTCHAs.</p>
-          <p class="muted">Use only on accounts you own or have permission to assess (India’s IT Act, 2000 &amp; DPDP Act, 2023). For cyber fraud in India, visit <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a> (helpline 1930) or <a href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener noreferrer">sancharsaathi.gov.in</a>.</p>
+          <p><strong>TraceLens</strong> uses <strong>OSINT</strong> (Open-Source Intelligence), not OCSP. Authorized use only under India’s <strong>IT Act, 2000</strong> and <strong>DPDP Act, 2023</strong>.</p>
+          <p class="muted">Cyber fraud help in India: <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a> (1930) · <a href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener noreferrer">sancharsaathi.gov.in</a>.</p>
         </div>
       </div>
     </section>
