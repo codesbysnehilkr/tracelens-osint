@@ -285,12 +285,16 @@ def test_api_consent_gate_and_static_ui():
     )
     assert r_unauth.status_code == 400
 
-    # Verify /api/tools detects open-source CLI utilities cleanly
+    # Verify /api/tools detects Python-installed OSINT tools on every OS,
+    # and Unix system binaries (whois/openssl/dig) on macOS/Linux hosts.
     r_tools = client.get("/api/tools")
     assert r_tools.status_code == 200
     tool_map = {t["name"]: t["installed"] for t in r_tools.json()["tools"]}
-    for expected in ("holehe", "ignorant", "socialscan", "sherlock", "whois", "openssl", "dig"):
-        assert tool_map[expected] is True
+    for expected in ("holehe", "ignorant", "socialscan", "sherlock"):
+        assert tool_map[expected] is True, f"Missing Python CLI tool: {expected}"
+    if sys.platform != "win32":
+        for unix_tool in ("whois", "openssl", "dig"):
+            assert tool_map[unix_tool] is True, f"Missing system tool: {unix_tool}"
 
 
 @pytest.mark.asyncio
