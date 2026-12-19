@@ -573,3 +573,124 @@ async def test_data_driven_carrier_collectors():
         for c in cols:
             res = await c.run(normalize_phone("9820098200"), ctx)
             assert res.status == FindingStatus.NEEDS_API_KEY
+
+
+def test_storage_cooldowns_and_retry_after_parser(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from email.utils import format_datetime
+
+    from backend.app.modules.trio_runner import parse_retry_after
+
+    assert parse_retry_after("120") == 120
+    assert parse_retry_after("5") == 60  # clamped min
+    assert parse_retry_after("999999") == 86400  # clamped max
+    assert parse_retry_after("not-a-date", default_s=900) == 900
+    future_hdr = format_datetime(datetime.now(timezone.utc) + timedelta(minutes=10), usegmt=True)
+    parsed_date = parse_retry_after(future_hdr)
+    assert 500 <= parsed_date <= 700
+
+    store = Storage(db_path=tmp_path / "cd.db")
+    try:
+        ts1 = store.set_cooldown("email_holehe:twitter", "email_holehe", 300, "twitter.com")
+        # Shorter update should not weaken an existing longer cooldown
+        ts2 = store.set_cooldown("email_holehe:twitter", "email_holehe", 120, "twitter.com")
+        assert ts2 == ts1
+        assert store.cooldown_count() == 1
+        active = store.get_active_cooldowns("email_holehe")
+        assert "email_holehe:twitter" in active
+        assert store.get_active_cooldown("email_holehe:twitter")["reason"] == "twitter.com"
+        assert store.clear_cooldowns("collector") == 0
+        assert store.clear_cooldowns() == 1
+        assert store.cooldown_count() == 0
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_trio_runner_skips_cooled_down_and_records_rate_limits():
+    import time
+
+    from backend.app.modules.trio_runner import run_trio_checks
+
+    called: list[str] = []
+    timestamps: list[float] = []
+
+    async def site_ok(client, out):
+        called.append("site_ok")
+        timestamps.append(time.monotonic())
+        out.append({"name": "site_ok", "domain": "ok.example", "exists": False, "rateLimit": False})
+
+    async def site_limited(client, out):
+        called.append("site_limited")
+        timestamps.append(time.monotonic())
+        out.append({"name": "site_limited", "domain": "lim.example", "exists": False, "rateLimit": True})
+
+    async def site_cooled(client, out):
+        called.append("site_cooled")
+        out.append({"name": "site_cooled", "domain": "cool.example", "exists": False, "rateLimit": False})
+
+    raw = await run_trio_checks(
+        [site_ok, site_limited, site_cooled],
+        lambda fn, client, out: fn(client, out),
+        timeout_s=10,
+        concurrency=2,
+        delay_ms=120,
+        key_fn=lambda fn: f"email_holehe:{fn.__name__}",
+        cooldowns={
+            "email_holehe:site_cooled": {
+                "retry_after_ts": int(time.time()) + 600,
+                "reason": "cool.example",
+            }
+        },
+    )
+
+    assert "site_cooled" not in called
+    assert set(called) == {"site_ok", "site_limited"}
+    assert len(raw["cooling_down"]) == 1
+    assert raw["cooling_down"][0]["domain"] == "cool.example"
+    assert len(raw["newly_rate_limited"]) == 1
+    assert raw["newly_rate_limited"][0]["key"] == "email_holehe:site_limited"
+    assert raw["newly_rate_limited"][0]["seconds"] >= 900
+    assert len(timestamps) == 2 and (timestamps[1] - timestamps[0]) >= 0.06
+
+
+@pytest.mark.asyncio
+async def test_orchestrator_records_and_respects_collector_cooldown(tmp_path):
+    import asyncio
+
+    from backend.app.models import AuthTier, FindingCategory, ModuleResult
+    from backend.app.modules.base import BaseCollector
+    from backend.app.orchestrator import ScanOrchestrator
+
+    calls = 0
+
+    class DummyRateLimitedCollector(BaseCollector):
+        id = "dummy_rl"
+        name = "Dummy RL"
+        description = "Test"
+        category = FindingCategory.ACCOUNT
+        target_types = [IdentifierType.EMAIL]
+        auth_tier = AuthTier.FREE_KEYLESS
+
+        async def run(self, target, ctx) -> ModuleResult:
+            nonlocal calls
+            calls += 1
+            return self.make_result(status=FindingStatus.RATE_LIMITED, summary="HTTP 429")
+
+    store = Storage(db_path=tmp_path / "orch.db")
+    try:
+        orch = ScanOrchestrator(store)
+        col = DummyRateLimitedCollector()
+        target = normalize_email("alice@example.com")
+        settings = Settings()
+        async with httpx.AsyncClient() as client:
+            ctx = CollectorContext(client=client, settings=settings, storage=store)
+            first = await orch._run_one(col, target, ctx, True, asyncio.Event())
+            second = await orch._run_one(col, target, ctx, True, asyncio.Event())
+        assert first.status == FindingStatus.RATE_LIMITED
+        assert second.status == FindingStatus.RATE_LIMITED
+        assert calls == 1
+        assert second.stats.get("cooling_down") is True
+        assert "Cooling down" in second.summary
+    finally:
+        store.close()

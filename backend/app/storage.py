@@ -86,6 +86,15 @@ class Storage:
                     notes TEXT DEFAULT ''
                 );
                 CREATE INDEX IF NOT EXISTS idx_erasure_updated ON erasure_requests(updated_at DESC);
+
+                CREATE TABLE IF NOT EXISTS rate_limit_cooldowns (
+                    key TEXT PRIMARY KEY,
+                    scope TEXT NOT NULL,
+                    retry_after_ts INTEGER NOT NULL,
+                    reason TEXT NOT NULL DEFAULT '',
+                    updated_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_cooldowns_expiry ON rate_limit_cooldowns(retry_after_ts);
                 """
             )
             self._conn.commit()
@@ -238,6 +247,87 @@ class Storage:
             self._conn.commit()
             row = self._conn.execute("SELECT COUNT(*) AS c FROM api_cache").fetchone()
             return int(row["c"]) if row else 0
+
+    # --- Rate-limit Cooldown Tracker (honors Retry-After & avoids hammering limited sites) ---
+
+    def set_cooldown(self, key: str, scope: str, seconds: int, reason: str = "") -> int:
+        clamped = max(60, min(86400, int(seconds)))
+        now = int(time.time())
+        retry_after_ts = now + clamped
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT retry_after_ts FROM rate_limit_cooldowns WHERE key = ?", (key,)
+            ).fetchone()
+            if existing and int(existing["retry_after_ts"]) > retry_after_ts:
+                retry_after_ts = int(existing["retry_after_ts"])
+            self._conn.execute(
+                """
+                INSERT INTO rate_limit_cooldowns (key, scope, retry_after_ts, reason, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    scope=excluded.scope,
+                    retry_after_ts=excluded.retry_after_ts,
+                    reason=excluded.reason,
+                    updated_at=excluded.updated_at
+                """,
+                (key, scope, retry_after_ts, reason[:200], now),
+            )
+            self._conn.commit()
+        return retry_after_ts
+
+    def get_active_cooldown(self, key: str) -> Optional[dict[str, Any]]:
+        now = int(time.time())
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT key, scope, retry_after_ts, reason FROM rate_limit_cooldowns WHERE key = ?",
+                (key,),
+            ).fetchone()
+            if not row:
+                return None
+            if int(row["retry_after_ts"]) <= now:
+                self._conn.execute("DELETE FROM rate_limit_cooldowns WHERE key = ?", (key,))
+                self._conn.commit()
+                return None
+            return dict(row)
+
+    def get_active_cooldowns(self, scope: Optional[str] = None) -> dict[str, dict[str, Any]]:
+        now = int(time.time())
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM rate_limit_cooldowns WHERE retry_after_ts <= ?", (now,)
+            )
+            self._conn.commit()
+            if scope:
+                rows = self._conn.execute(
+                    "SELECT key, scope, retry_after_ts, reason FROM rate_limit_cooldowns WHERE scope = ?",
+                    (scope,),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT key, scope, retry_after_ts, reason FROM rate_limit_cooldowns"
+                ).fetchall()
+            return {str(r["key"]): dict(r) for r in rows}
+
+    def cooldown_count(self) -> int:
+        now = int(time.time())
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM rate_limit_cooldowns WHERE retry_after_ts <= ?", (now,)
+            )
+            self._conn.commit()
+            row = self._conn.execute("SELECT COUNT(*) AS c FROM rate_limit_cooldowns").fetchone()
+            return int(row["c"]) if row else 0
+
+    def clear_cooldowns(self, scope: Optional[str] = None) -> int:
+        with self._lock:
+            if scope:
+                cur = self._conn.execute(
+                    "DELETE FROM rate_limit_cooldowns WHERE scope = ?", (scope,)
+                )
+            else:
+                cur = self._conn.execute("DELETE FROM rate_limit_cooldowns")
+            self._conn.commit()
+            return cur.rowcount
 
     # --- Erasure Request Tracker (DPDP Act 2023 / GDPR / CCPA) ---
 

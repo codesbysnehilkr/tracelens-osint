@@ -88,8 +88,9 @@ class Settings(BaseSettings):
     default_phone_region: str = "IN"
     module_timeout_seconds: int = 18
     cache_ttl_minutes: int = 60
-    holehe_timeout_seconds: int = 22
-    holehe_concurrency: int = 12
+    holehe_timeout_seconds: int = 90
+    holehe_concurrency: int = 3
+    holehe_delay_ms: int = 450
 
     app_name: str = "TraceLens"
     app_version: str = "2.0.0"
@@ -125,6 +126,7 @@ class Settings(BaseSettings):
             "cache_ttl_minutes": self.cache_ttl_minutes,
             "holehe_timeout_seconds": self.holehe_timeout_seconds,
             "holehe_concurrency": self.holehe_concurrency,
+            "holehe_delay_ms": self.holehe_delay_ms,
         }
 
 
@@ -162,6 +164,7 @@ def write_env_updates(updates: dict[str, str | int]) -> Settings:
         "CACHE_TTL_MINUTES",
         "HOLEHE_TIMEOUT_SECONDS",
         "HOLEHE_CONCURRENCY",
+        "HOLEHE_DELAY_MS",
     ]
     lines = [
         "# TraceLens local environment (auto-managed, gitignored)",

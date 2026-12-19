@@ -51,14 +51,37 @@ class HoleheCollector(BaseCollector):
     async def run(self, target: NormalizedTarget, ctx: CollectorContext) -> ModuleResult:
         email = target.normalized
         funcs = _load_holehe_functions()
+        active_cooldowns = (
+            ctx.storage.get_active_cooldowns(scope=self.id) if ctx.storage else {}
+        )
         raw = await run_trio_checks(
             funcs,
             lambda fn, client, out: fn(email, client, out),
             timeout_s=ctx.settings.holehe_timeout_seconds,
             concurrency=ctx.settings.holehe_concurrency,
+            delay_ms=ctx.settings.holehe_delay_ms,
+            key_fn=lambda fn: f"{self.id}:{getattr(fn, '__name__', '')}",
+            cooldowns=active_cooldowns,
         )
 
+        if ctx.storage:
+            for item in raw.get("newly_rate_limited", []):
+                ctx.storage.set_cooldown(
+                    item["key"],
+                    self.id,
+                    int(item["seconds"]),
+                    reason=item.get("domain") or "",
+                )
+            for host, secs in raw.get("host_cooldowns", {}).items():
+                ctx.storage.set_cooldown(
+                    f"host:{host}",
+                    "host",
+                    int(secs),
+                    reason=f"HTTP Retry-After/429 from {host}",
+                )
+
         results: list[dict] = raw["results"]
+        cooling_down: list[dict] = raw.get("cooling_down", [])
         found_items = [r for r in results if r.get("exists") is True]
         rate_limited = [r for r in results if r.get("rateLimit") is True]
         not_found = [r for r in results if not r.get("exists") and not r.get("rateLimit")]
@@ -107,25 +130,39 @@ class HoleheCollector(BaseCollector):
                 )
             )
 
+        rl_domains = sorted(
+            {
+                str(r.get("domain") or r.get("name"))
+                for r in rate_limited
+                if r.get("domain") or r.get("name")
+            }
+        )[:120]
+        cd_domains = sorted(
+            {str(c.get("domain") or c.get("name")) for c in cooling_down if c.get("domain") or c.get("name")}
+        )[:120]
+
         stats = {
             "total_modules": raw["total_modules"],
             "checked": len(results),
             "found": len(findings),
             "not_found": len(not_found),
             "rate_limited": len(rate_limited),
+            "cooling_down": len(cooling_down),
             "errors": raw["errors"],
             "timed_out": raw["timed_out"],
-            "rate_limited_domains": sorted({str(r.get("domain") or r.get("name")) for r in rate_limited if r.get("domain") or r.get("name")})[:40],
+            "rate_limited_domains": rl_domains,
+            "cooling_down_domains": cd_domains,
             "not_found_domains": sorted({str(r.get("domain") or r.get("name")) for r in not_found if r.get("domain") or r.get("name")})[:60],
         }
 
+        cd_part = f" · {len(cooling_down)} cooling down" if cooling_down else ""
         summary = (
             f"{len(findings)} registered signal(s) · {len(not_found)} negative · "
-            f"{len(rate_limited)} rate-limited · {raw['errors']} failed"
+            f"{len(rate_limited)} rate-limited{cd_part} · {raw['errors']} failed"
             + (" (hit timeout cap)" if raw["timed_out"] else "")
         )
 
         status = FindingStatus.FOUND if findings else (
-            FindingStatus.RATE_LIMITED if (rate_limited and not not_found) else FindingStatus.NOT_FOUND
+            FindingStatus.RATE_LIMITED if ((rate_limited or cooling_down) and not not_found) else FindingStatus.NOT_FOUND
         )
         return self.make_result(status=status, summary=summary, findings=findings, stats=stats)

@@ -189,6 +189,18 @@ class ScanOrchestrator:
                 ),
             )
 
+        _per_check_cooldown = collector.id in ("email_holehe", "phone_ignorant")
+        if not _per_check_cooldown and collector.auth_tier != AuthTier.OFFLINE:
+            cd = self.storage.get_active_cooldown(f"collector:{collector.id}")
+            if cd:
+                rem_s = max(1, int(cd["retry_after_ts"]) - int(time.time()))
+                rem_min = max(1, (rem_s + 59) // 60)
+                return collector.make_result(
+                    status=FindingStatus.RATE_LIMITED,
+                    summary=f"Cooling down after prior rate limit; eligible again in ~{rem_min} min.",
+                    stats={"cooling_down": True, "retry_after_ts": int(cd["retry_after_ts"])},
+                )
+
         cache_key = f"{collector.id}:{target.target_type.value}:{target.normalized}"
         if (
             use_cache
@@ -228,6 +240,18 @@ class ScanOrchestrator:
             )
 
         res.duration_ms = int((time.perf_counter() - started) * 1000)
+
+        if (
+            not _per_check_cooldown
+            and collector.auth_tier != AuthTier.OFFLINE
+            and res.status == FindingStatus.RATE_LIMITED
+        ):
+            self.storage.set_cooldown(
+                f"collector:{collector.id}",
+                "collector",
+                900,
+                res.summary[:160],
+            )
 
         # Cache deterministic/completed non-error responses (skip offline/error/rate-limit)
         if (
@@ -275,7 +299,7 @@ class ScanOrchestrator:
             async with httpx.AsyncClient(
                 limits=limits, timeout=timeout, headers=headers, follow_redirects=True
             ) as client:
-                ctx = CollectorContext(client=client, settings=settings)
+                ctx = CollectorContext(client=client, settings=settings, storage=self.storage)
 
                 async def run_and_stream(c: BaseCollector) -> ModuleResult:
                     await self._emit(

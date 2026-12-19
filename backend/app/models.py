@@ -206,5 +206,6 @@ class SettingsUpdate(BaseModel):
     default_phone_region: Optional[str] = None
     module_timeout_seconds: Optional[int] = Field(default=None, ge=5, le=90)
     cache_ttl_minutes: Optional[int] = Field(default=None, ge=0, le=1440)
-    holehe_timeout_seconds: Optional[int] = Field(default=None, ge=8, le=90)
+    holehe_timeout_seconds: Optional[int] = Field(default=None, ge=8, le=180)
     holehe_concurrency: Optional[int] = Field(default=None, ge=1, le=30)
+    holehe_delay_ms: Optional[int] = Field(default=None, ge=0, le=5000)

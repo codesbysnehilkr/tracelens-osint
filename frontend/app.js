@@ -446,7 +446,14 @@
     const ignorant = (scan.module_results || []).find((m) => m.module_id === "phone_ignorant");
     const extra = [holehe, ignorant]
       .filter((m) => m && m.stats)
-      .map((m) => `<h3 class="list-heading">${esc(m.module_name)}</h3><div class="group-card"><div class="row-desc">${esc(m.summary)}</div>${m.stats.rate_limited_domains?.length ? `<div class="chips">${m.stats.rate_limited_domains.map((d) => `<span class="chip">${esc(d)}</span>`).join("")}</div>` : ""}</div>`)
+      .map((m) => {
+        const rl = m.stats.rate_limited_domains || [];
+        const cd = m.stats.cooling_down_domains || [];
+        const note = (rl.length || cd.length)
+          ? `<div class="row-desc" style="margin-top:8px;opacity:0.8">Rate-limited checks are never treated as negative. Holehe also flags HTTP 403, changed signup APIs, and bot challenges as rate-limited; TraceLens spaces requests and pauses flagged checks on cooldown so it avoids hammering them.</div>`
+          : "";
+        return `<h3 class="list-heading">${esc(m.module_name)}</h3><div class="group-card"><div class="row-desc">${esc(m.summary)}</div>${rl.length ? `<div class="row-desc" style="margin-top:10px"><strong>Rate-limited</strong></div><div class="chips">${rl.map((d) => `<span class="chip">${esc(d)}</span>`).join("")}</div>` : ""}${cd.length ? `<div class="row-desc" style="margin-top:10px"><strong>Cooling down (skipped this scan)</strong></div><div class="chips">${cd.map((d) => `<span class="chip">${esc(d)}</span>`).join("")}</div>` : ""}${note}</div>`;
+      })
       .join("");
     el.innerHTML = `${items ? `<div class="group-list">${items}</div>` : '<div class="empty">No public profiles or registered accounts discovered.</div>'}${extra}`;
   }
@@ -620,9 +627,11 @@
       $("#set-phone-region").value = s.default_phone_region || "IN";
       $("#set-timeout").value = s.module_timeout_seconds ?? 18;
       $("#set-cache-ttl").value = s.cache_ttl_minutes ?? 60;
-      $("#set-holehe-timeout").value = s.holehe_timeout_seconds ?? 22;
-      $("#set-holehe-concurrency").value = s.holehe_concurrency ?? 12;
+      $("#set-holehe-timeout").value = s.holehe_timeout_seconds ?? 90;
+      $("#set-holehe-concurrency").value = s.holehe_concurrency ?? 3;
+      $("#set-holehe-delay").value = s.holehe_delay_ms ?? 450;
       $("#cache-count-label").textContent = String(s.cache_entries ?? 0);
+      $("#cooldown-count-label").textContent = String(s.cooldown_entries ?? 0);
     } catch {}
   }
 
@@ -753,6 +762,7 @@
         cache_ttl_minutes: Number($("#set-cache-ttl").value),
         holehe_timeout_seconds: Number($("#set-holehe-timeout").value),
         holehe_concurrency: Number($("#set-holehe-concurrency").value),
+        holehe_delay_ms: Number($("#set-holehe-delay").value),
       };
       $$("input[data-key-field]").forEach((i) => { if (i.value.trim()) payload[i.dataset.keyField] = i.value.trim(); });
       try {
@@ -766,6 +776,12 @@
     $("#clear-cache-btn").addEventListener("click", async () => {
       const r = await apiJson("/api/cache", { method: "DELETE" });
       toast(`Cleared ${r.cleared_entries}`);
+      loadSettings();
+    });
+
+    $("#clear-cooldowns-btn").addEventListener("click", async () => {
+      const r = await apiJson("/api/cooldowns", { method: "DELETE" });
+      toast(`Cleared ${r.cleared_entries} cooldown(s)`);
       loadSettings();
     });
   }

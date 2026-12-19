@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import httpx
+
+if TYPE_CHECKING:
+    from ..storage import Storage
 
 from ..config import Settings
 from ..models import (
@@ -26,6 +29,7 @@ USER_AGENT = "TraceLens-OSINT/1.0 (Local Authorized Security Research)"
 class CollectorContext:
     client: httpx.AsyncClient
     settings: Settings
+    storage: Optional[Storage] = None
 
 
 class BaseCollector(ABC):

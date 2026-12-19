@@ -289,6 +289,7 @@ async def export_scan(
 async def read_settings():
     summary = get_settings().public_summary()
     summary["cache_entries"] = storage.cache_count()
+    summary["cooldown_entries"] = storage.cooldown_count()
     return summary
 
 
@@ -305,27 +306,40 @@ async def update_settings(payload: SettingsUpdate):
         "cache_ttl_minutes": "CACHE_TTL_MINUTES",
         "holehe_timeout_seconds": "HOLEHE_TIMEOUT_SECONDS",
         "holehe_concurrency": "HOLEHE_CONCURRENCY",
+        "holehe_delay_ms": "HOLEHE_DELAY_MS",
     }
     updates: dict[str, str | int] = {}
+    key_changed = False
     for field, env_key in mapping.items():
         val = getattr(payload, field)
         if val is not None:
             if field == "default_phone_region":
                 val = str(val).upper().strip()[:2] or "IN"
+            if field.endswith("_key") or field == "github_token":
+                key_changed = True
             updates[env_key] = val
 
     if updates:
         new_settings = write_env_updates(updates)
         reload_settings(new_settings)
+    if key_changed:
+        storage.clear_cooldowns(scope="collector")
 
     summary = get_settings().public_summary()
     summary["cache_entries"] = storage.cache_count()
+    summary["cooldown_entries"] = storage.cooldown_count()
     return summary
 
 
 @app.delete("/api/cache")
 async def clear_cache():
     removed = storage.clear_cache()
+    return {"cleared_entries": removed}
+
+
+@app.delete("/api/cooldowns")
+async def clear_cooldowns():
+    removed = storage.clear_cooldowns()
     return {"cleared_entries": removed}
 
 
