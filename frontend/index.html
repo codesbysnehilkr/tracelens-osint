@@ -1,467 +1,365 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>TraceLens · Free OSINT Dossier</title>
-  <meta name="theme-color" content="#050505" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050505'/%3E%3Crect x='7' y='7' width='18' height='18' fill='none' stroke='%23e8ff3a' stroke-width='2.5'/%3E%3Crect x='13' y='13' width='6' height='6' fill='%23e8ff3a'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Anton&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap"
-    rel="stylesheet"
-  />
+  <title>TraceLens</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%231d1d1f' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%230071e3'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <!-- Kinetic background dot-field canvas + film grain + viewfinder corner marks -->
-  <canvas id="bg-canvas" class="bg-canvas" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
-  <div class="marks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="brand" id="brand-home" aria-label="TraceLens home">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+          <circle cx="12" cy="12" r="3.2" fill="var(--accent)"/>
+        </svg>
+        <span>TraceLens</span>
+      </button>
 
-  <!-- Top Broadcast HUD Bar -->
-  <header class="hud-top">
-    <div class="hud-left">
-      <div class="brand-inline">
-        <span class="brand-sq" aria-hidden="true"></span>
-        <span class="brand-word">TRACELENS</span>
-      </div>
-      <div class="rec mono" aria-hidden="true">
-        <b class="rec-dot" id="rec-dot"></b>
-        <span id="rec-label">IDLE</span>
-        <span data-tc>00:00:00:00</span>
-      </div>
-    </div>
+      <nav class="nav" aria-label="Primary">
+        <button class="nav-link active" data-view="scan" id="nav-scan">Scan</button>
+        <button class="nav-link hidden" data-view="results" id="nav-results">Report</button>
+        <button class="nav-link" data-view="audit" id="nav-audit">Audit</button>
+        <button class="nav-link" data-view="erasure" id="nav-erasure">Erasure</button>
+        <button class="nav-link" data-view="history" id="nav-history">History</button>
+        <button class="nav-link" data-view="settings" id="nav-settings">Settings</button>
+      </nav>
 
-    <nav class="chapters" aria-label="Primary chapters">
-      <button class="chap-btn active" data-view="scan" id="nav-scan"><span class="chap-no">01</span><span>Scan</span></button>
-      <button class="chap-btn" data-view="results" id="nav-results" disabled><span class="chap-no">02</span><span>Report</span><i class="nav-dot hidden" id="active-scan-dot"></i></button>
-      <button class="chap-btn" data-view="audit" id="nav-audit"><span class="chap-no">03</span><span>Audit</span></button>
-      <button class="chap-btn" data-view="erasure" id="nav-erasure"><span class="chap-no">04</span><span>Erasure</span></button>
-      <button class="chap-btn" data-view="history" id="nav-history"><span class="chap-no">05</span><span>Archive</span></button>
-      <button class="chap-btn" data-view="settings" id="nav-settings"><span class="chap-no">06</span><span>Keys</span></button>
-      <button class="chap-btn" data-view="about" id="nav-about"><span class="chap-no">07</span><span>Ethics</span></button>
-    </nav>
-
-    <div class="hud-right">
-      <span class="hud-badge mono" id="health-badge">INIT</span>
-      <button class="hud-btn mono" id="theme-toggle" type="button" aria-label="Toggle theme">
-        <svg id="theme-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        <span id="theme-label">Light</span>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle appearance">
+        <svg id="theme-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
       </button>
     </div>
   </header>
 
   <main class="main">
-    <!-- Hidden title anchors synced by app.js -->
-    <div class="chapter-head" id="chapter-head">
-      <p class="chapter-eyebrow mono"><span id="chapter-no">01</span> · 127.0.0.1 LOCAL-ONLY · INDIA (+91) FIRST · 100% FREE</p>
-      <div class="chapter-head-row">
-        <h1 class="page-title" id="page-title">New Investigation</h1>
-        <p class="page-subtitle" id="page-subtitle">Enter an email address or phone number to run free, live OSINT reconnaissance.</p>
-      </div>
-    </div>
-
-    <!-- VIEW 1: NEW SCAN (Poster Hero + Workbench) -->
+    <!-- SCAN -->
     <section class="view active" id="view-scan">
-      <div class="poster-hero">
-        <p class="poster-kicker mono">Free Open-Source Intelligence Workbench · v2.0</p>
-        <h2 class="poster-display">
-          TRACE <span class="serif-em">every</span> <span class="volt">FOOTPRINT.</span>
-        </h2>
-        <p class="poster-lead">
-          Check breaches, infostealer logs, linked accounts, DNS posture, and Indian (+91) telecom metadata—with zero paid APIs and zero data leaving your machine except public lookups.
-        </p>
+      <div class="hero-stage">
+        <div class="hero-ambient" aria-hidden="true">
+          <img src="/static/media/01-family.jpg" alt="" class="hero-ambient-img img-light" />
+          <img src="/static/media/03-hacker.jpg" alt="" class="hero-ambient-img img-dark" />
+          <div class="hero-scrim"></div>
+        </div>
 
-        <form id="scan-form" class="hero-form" autocomplete="off">
-          <div class="mode-pills" role="group" aria-label="Target type selector">
-            <button type="button" class="mode-pill active" data-mode="auto">Auto</button>
-            <button type="button" class="mode-pill" data-mode="email">Email</button>
-            <button type="button" class="mode-pill" data-mode="phone">Phone (+91)</button>
-          </div>
+        <div class="hero">
+          <h1 class="hero-title">TraceLens</h1>
+          <p class="hero-sub">Check breaches, linked accounts, and public exposure for an email or phone number. Private, local, and free.</p>
 
-          <div class="input-row">
-            <div class="input-wrap">
-              <svg class="input-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <form id="scan-form" class="search-form" autocomplete="off">
+            <div class="search-pill">
+              <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
               <input
                 type="text"
                 id="target-input"
-                class="target-input"
-                placeholder="student@college.ac.in, name@gmail.com or +91 98765 43210"
+                class="search-input"
+                placeholder="Email or phone number (+91)"
                 spellcheck="false"
                 required
               />
-              <span class="detect-chip hidden" id="detect-chip"></span>
+              <span class="detect-tag hidden" id="detect-chip"></span>
+              <button type="submit" class="btn-primary pill-btn" id="start-scan-btn">Check</button>
             </div>
 
-            <select id="phone-region" class="region-select hidden" aria-label="Default phone country code">
-              <option value="IN" selected>IN (+91)</option>
-              <option value="US">US (+1)</option>
-              <option value="GB">GB (+44)</option>
-              <option value="CA">CA (+1)</option>
-              <option value="AU">AU (+61)</option>
-              <option value="DE">DE (+49)</option>
-              <option value="FR">FR (+33)</option>
-              <option value="SG">SG (+65)</option>
-              <option value="AE">AE (+971)</option>
-              <option value="JP">JP (+81)</option>
-              <option value="BR">BR (+55)</option>
-            </select>
+            <div class="search-meta">
+              <span class="meta-hint" id="detect-hint"></span>
+            </div>
 
-            <button type="submit" class="btn btn-volt btn-lg" id="start-scan-btn">
-              <span>Run Scan</span>
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-            </button>
-          </div>
+            <div class="consent-row">
+              <label class="check">
+                <input type="checkbox" id="consent-checkbox" />
+                <span>I own this identifier or have permission to check it.</span>
+              </label>
 
-          <div class="detect-hint" id="detect-hint">
-            Auto-detects email vs. phone. Normalized locally before any lookup runs.
-          </div>
+              <button type="button" class="text-btn" id="options-toggle" aria-expanded="false">
+                Options
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
 
-          <div class="consent-bar">
-            <label class="checkbox-label">
-              <input type="checkbox" id="consent-checkbox" />
-              <span>I own this email/phone or have explicit authorization to assess it (IT Act 2000 &amp; DPDP Act 2023).</span>
-            </label>
-            <label class="checkbox-label compact">
-              <input type="checkbox" id="cache-checkbox" checked />
-              <span>Local SQLite cache</span>
-            </label>
-          </div>
-        </form>
-      </div>
+            <div class="options-sheet hidden" id="options-sheet">
+              <div class="options-top">
+                <div class="seg" role="group" aria-label="Target type">
+                  <button type="button" class="seg-btn active" data-mode="auto">Auto</button>
+                  <button type="button" class="seg-btn" data-mode="email">Email</button>
+                  <button type="button" class="seg-btn" data-mode="phone">Phone</button>
+                </div>
 
-      <!-- Capabilities Editorial Strip -->
-      <div class="cap-grid">
-        <div class="cap-card">
-          <div class="cap-icon">01 / BREACH</div>
-          <h3>Breach &amp; Infostealer Intel</h3>
-          <p>XposedOrNot, LeakCheck Public, and Hudson Rock Cavalier—metadata only, passwords strictly redacted.</p>
-        </div>
-        <div class="cap-card">
-          <div class="cap-icon">02 / GRAPH</div>
-          <h3>Identity &amp; Account Graph</h3>
-          <p>Holehe (116 safe checks), Socialscan, Ignorant, Gravatar, OpenPGP, GitHub, and Sherlock linked into one SVG graph.</p>
-        </div>
-        <div class="cap-card">
-          <div class="cap-icon">03 / DPDP</div>
-          <h3>Audit &amp; Erasure Studio</h3>
-          <p>Domain-only browser CSV breach check and India DPDP Act 2023 (§12/§13) legal erasure drafts with 30-day tracking.</p>
-        </div>
-      </div>
+                <select id="phone-region" class="select-sm" aria-label="Phone country code">
+                  <option value="IN" selected>India (+91)</option>
+                  <option value="US">United States (+1)</option>
+                  <option value="GB">United Kingdom (+44)</option>
+                  <option value="CA">Canada (+1)</option>
+                  <option value="AU">Australia (+61)</option>
+                  <option value="DE">Germany (+49)</option>
+                  <option value="FR">France (+33)</option>
+                  <option value="SG">Singapore (+65)</option>
+                  <option value="AE">UAE (+971)</option>
+                  <option value="JP">Japan (+81)</option>
+                  <option value="BR">Brazil (+55)</option>
+                </select>
 
-      <!-- Collector Modules Matrix -->
-      <div class="panel" style="margin-top:20px">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">Collector Registry</h2>
-            <p class="panel-desc" id="module-panel-desc">Choose which free collectors to run. No paid APIs exist anywhere in TraceLens.</p>
-          </div>
-          <div class="panel-actions">
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-select-all">Select All</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-select-recommended">Keyless Only</button>
-          </div>
-        </div>
-        <div class="module-grid" id="module-grid">
-          <div class="empty-inline">Loading free collector registry…</div>
+                <label class="check compact">
+                  <input type="checkbox" id="cache-checkbox" checked />
+                  <span>Use local cache</span>
+                </label>
+              </div>
+
+              <div class="options-sources-head">
+                <span class="label-muted" id="module-panel-desc">Sources</span>
+                <div class="inline-actions">
+                  <button type="button" class="link-btn" id="btn-select-all">All</button>
+                  <button type="button" class="link-btn" id="btn-select-recommended">Keyless only</button>
+                </div>
+              </div>
+              <div class="source-list" id="module-grid"></div>
+            </div>
+          </form>
+
+          <p class="scroll-cue">Scroll to see why it matters ↓</p>
         </div>
       </div>
+
+      <!-- Apple-style scroll-scrubbed zoom narrative: Family -> Router -> Unseen connection -->
+      <div class="story-scroll" id="story-scroll" aria-label="Privacy visual story">
+        <div class="story-sticky">
+          <div class="story-layer" id="sl-family">
+            <img src="/static/media/01-family.jpg" alt="A family relaxing at home while a Wi-Fi router sits quietly on the table" />
+            <div class="story-vignette"></div>
+          </div>
+          <div class="story-layer" id="sl-router">
+            <img src="/static/media/02-router.jpg" alt="Close-up of a home Wi-Fi router with a glowing amber indicator light" />
+            <div class="story-vignette"></div>
+          </div>
+          <div class="story-layer" id="sl-hacker">
+            <img src="/static/media/03-hacker.jpg" alt="An unseen person working on a laptop in a dark room" />
+            <div class="story-vignette dark"></div>
+          </div>
+
+          <div class="story-caption" id="sc-family">
+            <h2>Every account starts at home.</h2>
+            <p>One email or phone number ties together your family’s devices, banking, and everyday logins.</p>
+          </div>
+          <div class="story-caption" id="sc-router">
+            <h2>Until something connects quietly.</h2>
+            <p>A single leaked password or forgotten registration can leave a door open.</p>
+          </div>
+          <div class="story-caption" id="sc-hacker">
+            <h2>See what’s exposed.</h2>
+            <p>Know your public footprint before someone else does.</p>
+            <button type="button" class="btn-primary pill-btn" id="story-cta">Check yours</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="footnote">Runs on 127.0.0.1 · India (+91) defaults · Free open-source tools · No paid APIs</p>
     </section>
 
-    <!-- VIEW 2: ACTIVE REPORT / LIVE STREAM -->
+    <!-- REPORT -->
     <section class="view" id="view-results">
-      <div class="progress-banner hidden" id="progress-banner">
-        <div class="progress-top">
-          <div class="progress-status">
-            <span class="spinner" aria-hidden="true"></span>
-            <strong id="progress-label">Running OSINT collectors…</strong>
-            <span class="mono muted" id="progress-count">0 / 0</span>
+      <div class="narrow">
+        <div class="progress-line-wrap hidden" id="progress-banner">
+          <div class="progress-meta">
+            <span id="progress-label">Checking sources…</span>
+            <div class="inline-actions">
+              <span class="mono muted" id="progress-count">0 / 0</span>
+              <button type="button" class="link-btn danger" id="cancel-scan-btn">Cancel</button>
+            </div>
           </div>
-          <button type="button" class="btn btn-danger btn-sm" id="cancel-scan-btn">Cancel</button>
+          <div class="bar-track"><div class="bar-fill" id="progress-fill"></div></div>
         </div>
-        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-        <div class="live-chips" id="live-chips"></div>
+
+        <div class="report-header">
+          <div>
+            <div class="eyebrow" id="report-type-badge">EMAIL</div>
+            <h2 class="report-target" id="report-target-text">—</h2>
+            <p class="report-sub" id="report-sub-meta"></p>
+          </div>
+          <div class="inline-actions">
+            <button type="button" class="btn-subtle" id="toggle-mask-btn">Mask</button>
+            <button type="button" class="btn-subtle" id="copy-target-btn">Copy</button>
+            <button type="button" class="btn-subtle" id="export-html-btn">Print</button>
+            <button type="button" class="btn-subtle" id="export-json-btn">JSON</button>
+            <button type="button" class="btn-subtle" id="export-csv-btn">CSV</button>
+          </div>
+        </div>
+
+        <div class="score-surface">
+          <div class="score-row">
+            <div>
+              <div class="score-label">Exposure</div>
+              <div class="score-value"><span id="gauge-score">0</span><span class="score-of">/100</span></div>
+            </div>
+            <div class="score-risk" id="gauge-risk">Minimal</div>
+          </div>
+          <div class="bar-track tall"><div class="bar-fill" id="score-bar-fill"></div></div>
+          <div class="metrics-row">
+            <div class="metric"><span class="metric-num" id="kpi-breaches">0</span><span class="metric-lbl">Breaches</span></div>
+            <div class="metric"><span class="metric-num" id="kpi-stealers">0</span><span class="metric-lbl">Infostealers</span></div>
+            <div class="metric"><span class="metric-num" id="kpi-accounts">0</span><span class="metric-lbl">Accounts</span></div>
+            <div class="metric"><span class="metric-num" id="kpi-modules">0/0</span><span class="metric-lbl" id="kpi-duration">Sources</span></div>
+          </div>
+        </div>
+
+        <div class="seg seg-wide" role="tablist">
+          <button class="seg-btn active" data-tab="overview" role="tab">Summary</button>
+          <button class="seg-btn" data-tab="graph" role="tab">Graph</button>
+          <button class="seg-btn" data-tab="breaches" role="tab">Breaches</button>
+          <button class="seg-btn" data-tab="accounts" role="tab">Accounts</button>
+          <button class="seg-btn" data-tab="infra" role="tab">Details</button>
+          <button class="seg-btn" data-tab="dorks" role="tab">Links</button>
+          <button class="seg-btn" data-tab="remediation" role="tab">Actions</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-overview"></div>
+        <div class="tab-panel" id="tab-graph"></div>
+        <div class="tab-panel" id="tab-breaches"></div>
+        <div class="tab-panel" id="tab-accounts"></div>
+        <div class="tab-panel" id="tab-infra"></div>
+        <div class="tab-panel" id="tab-dorks"></div>
+        <div class="tab-panel" id="tab-remediation"></div>
       </div>
-
-      <div class="report-hero" id="report-hero">
-        <div class="report-meta">
-          <div class="report-type-row">
-            <span class="badge badge-volt" id="report-type-badge">EMAIL</span>
-            <span class="badge badge-muted mono" id="report-status-badge">COMPLETED</span>
-            <span class="mono muted small" id="report-timestamp"></span>
-          </div>
-          <div class="target-display-row">
-            <span class="target-display mono" id="report-target-text">—</span>
-            <button type="button" class="btn btn-ghost btn-xs" id="toggle-mask-btn">Mask</button>
-            <button type="button" class="btn btn-ghost btn-xs" id="copy-target-btn">Copy</button>
-          </div>
-          <div class="report-sub mono small muted" id="report-sub-meta"></div>
-          <div class="export-row">
-            <button type="button" class="btn btn-secondary btn-sm" id="export-html-btn">Printable Report</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="export-json-btn">JSON</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="export-csv-btn">CSV</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="new-scan-from-report-btn">New Scan</button>
-          </div>
-        </div>
-
-        <div class="gauge-card">
-          <svg viewBox="0 0 160 160" class="gauge-svg" aria-label="Exposure score gauge">
-            <circle cx="80" cy="80" r="64" class="gauge-track"/>
-            <circle cx="80" cy="80" r="64" class="gauge-arc" id="gauge-arc" stroke-dasharray="402.12" stroke-dashoffset="402.12"/>
-          </svg>
-          <div class="gauge-center">
-            <div class="gauge-score mono" id="gauge-score">0</div>
-            <div class="gauge-max">/ 100</div>
-            <div class="gauge-risk" id="gauge-risk">Minimal</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <span class="kpi-label">Unique Breaches</span>
-          <strong class="kpi-val mono rose" id="kpi-breaches">0</strong>
-          <span class="kpi-sub">XposedOrNot + LeakCheck</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Infostealer Logs</span>
-          <strong class="kpi-val mono amber" id="kpi-stealers">0</strong>
-          <span class="kpi-sub">Hudson Rock Cavalier</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Accounts &amp; Profiles</span>
-          <strong class="kpi-val mono volt" id="kpi-accounts">0</strong>
-          <span class="kpi-sub">Public + Holehe/Ignorant</span>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">Collectors Done</span>
-          <strong class="kpi-val mono emerald" id="kpi-modules">0/0</strong>
-          <span class="kpi-sub" id="kpi-duration">0 ms</span>
-        </div>
-      </div>
-
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-tab="overview" role="tab">Overview</button>
-        <button class="tab" data-tab="graph" role="tab">Identity Graph <span class="tab-count" id="tc-graph">0</span></button>
-        <button class="tab" data-tab="breaches" role="tab">Breaches &amp; Leaks <span class="tab-count" id="tc-breaches">0</span></button>
-        <button class="tab" data-tab="accounts" role="tab">Accounts &amp; Services <span class="tab-count" id="tc-accounts">0</span></button>
-        <button class="tab" data-tab="infra" role="tab">Domain &amp; Telecom <span class="tab-count" id="tc-infra">0</span></button>
-        <button class="tab" data-tab="dorks" role="tab">Pivot Links <span class="tab-count" id="tc-dorks">0</span></button>
-        <button class="tab" data-tab="remediation" role="tab">Remediation <span class="tab-count" id="tc-remediation">0</span></button>
-      </div>
-
-      <div class="tab-panel active" id="tab-overview"></div>
-      <div class="tab-panel" id="tab-graph"></div>
-      <div class="tab-panel" id="tab-breaches"></div>
-      <div class="tab-panel" id="tab-accounts"></div>
-      <div class="tab-panel" id="tab-infra"></div>
-      <div class="tab-panel" id="tab-dorks"></div>
-      <div class="tab-panel" id="tab-remediation"></div>
     </section>
 
-    <!-- VIEW 3: BROWSER CSV DOMAIN AUDIT -->
+    <!-- AUDIT -->
     <section class="view" id="view-audit">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">Own-Account Domain Breach Audit</h2>
-            <p class="panel-desc">Upload Chrome, Brave, Edge, Firefox, or Bitwarden exported CSVs—or paste URLs/domains. Passwords, usernames, and notes are discarded immediately in memory; only unique root domains are compared against the 24h-cached XposedOrNot catalog.</p>
+      <div class="narrow">
+        <div class="section-head">
+          <h1 class="section-title">Domain Audit</h1>
+          <p class="section-sub">Check saved-login domains from Chrome, Brave, Edge, Firefox, or Bitwarden against public breaches. Passwords are discarded immediately in memory.</p>
+        </div>
+
+        <div class="group-card">
+          <div class="audit-top">
+            <label class="btn-subtle" for="audit-file-input">Choose CSV</label>
+            <input type="file" id="audit-file-input" accept=".csv,.txt" class="hidden" />
+            <span class="muted small" id="audit-file-label">or paste domains below</span>
           </div>
-          <span class="badge badge-emerald">Zero Passwords</span>
+          <textarea id="audit-textarea" class="input-area" rows="5" placeholder="linkedin.com&#10;canva.com&#10;adobe.com"></textarea>
+          <div class="form-row-end">
+            <label class="check compact">
+              <input type="checkbox" id="audit-refresh-checkbox" />
+              <span>Refresh catalog</span>
+            </label>
+            <button type="button" class="btn-primary" id="run-audit-btn">Check domains</button>
+          </div>
         </div>
-        <div class="audit-controls">
-          <label class="btn btn-secondary btn-sm" for="audit-file-input">Upload CSV File</label>
-          <input type="file" id="audit-file-input" accept=".csv,.txt" class="hidden" />
-          <span class="small muted mono" id="audit-file-label">No file selected</span>
-        </div>
-        <textarea id="audit-textarea" class="audit-textarea mono" rows="6" placeholder="linkedin.com&#10;https://www.canva.com/login&#10;adobe.com"></textarea>
-        <div class="form-footer">
-          <button type="button" class="btn btn-volt" id="run-audit-btn">Check Domains Against Breaches</button>
-          <label class="checkbox-label compact">
-            <input type="checkbox" id="audit-refresh-checkbox" />
-            <span>Force refresh catalog</span>
-          </label>
-        </div>
+
+        <div id="audit-results-wrap"></div>
       </div>
-      <div id="audit-results-wrap"></div>
     </section>
 
-    <!-- VIEW 4: DPDP ACT 2023 / GDPR ERASURE STUDIO -->
+    <!-- ERASURE -->
     <section class="view" id="view-erasure">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">DPDP Act 2023 / GDPR Erasure Request Studio</h2>
-            <p class="panel-desc">Generate legally cited erasure drafts for your own data. Review and launch in your mail app via <code>mailto:</code> (zero auto-spam), and track 30-day statutory deadlines locally in SQLite.</p>
-          </div>
-          <span class="badge badge-volt">Human-in-the-Loop</span>
+      <div class="narrow">
+        <div class="section-head">
+          <h1 class="section-title">Data Erasure</h1>
+          <p class="section-sub">Draft removal requests under India’s DPDP Act, 2023 (§12 &amp; §13), GDPR, or CCPA. Review and send from your own mail app.</p>
         </div>
-        <form id="erasure-form">
-          <div class="settings-grid">
-            <label class="field"><span>Service / Data Broker Name</span><input type="text" id="er-service" class="text-input" placeholder="e.g., Truecaller, LinkedIn, Canva" required /></label>
-            <label class="field"><span>Service Domain</span><input type="text" id="er-domain" class="text-input mono" placeholder="e.g., truecaller.com" /></label>
-            <label class="field"><span>Your Email / Phone (+91)</span><input type="text" id="er-target" class="text-input mono" placeholder="name@gmail.com or +919876543210" required /></label>
-            <label class="field">
-              <span>Legal Framework</span>
-              <select id="er-framework" class="text-input">
-                <option value="DPDP_2023" selected>India · DPDP Act 2023 (§12 &amp; §13)</option>
-                <option value="GDPR">EU · GDPR Article 17</option>
-                <option value="CCPA">US · CCPA / CPRA</option>
-              </select>
-            </label>
-            <label class="field"><span>Grievance / DPO Email (verify on site)</span><input type="email" id="er-recipient" class="text-input mono" placeholder="Leave blank if web-form only" /></label>
-            <label class="field"><span>Your Full Name</span><input type="text" id="er-name" class="text-input" placeholder="Signature name" /></label>
+
+        <form id="erasure-form" class="group-card form-grid">
+          <label class="field"><span>Service</span><input type="text" id="er-service" class="input" placeholder="Truecaller, LinkedIn, Canva" required /></label>
+          <label class="field"><span>Domain</span><input type="text" id="er-domain" class="input" placeholder="truecaller.com" /></label>
+          <label class="field"><span>Your email or phone</span><input type="text" id="er-target" class="input" placeholder="name@gmail.com or +919876543210" required /></label>
+          <label class="field">
+            <span>Law</span>
+            <select id="er-framework" class="input">
+              <option value="DPDP_2023" selected>DPDP Act, 2023 (India)</option>
+              <option value="GDPR">GDPR Art. 17 (EU)</option>
+              <option value="CCPA">CCPA / CPRA (US)</option>
+            </select>
+          </label>
+          <label class="field"><span>Privacy / DPO email (optional)</span><input type="email" id="er-recipient" class="input" placeholder="Verify on official policy" /></label>
+          <label class="field"><span>Full name (optional)</span><input type="text" id="er-name" class="input" placeholder="For signature" /></label>
+          <label class="field span-2"><span>Context (optional)</span><input type="text" id="er-context" class="input" placeholder="e.g., 2023 breach exposure" /></label>
+          <div class="span-2 form-row-end">
+            <button type="submit" class="btn-primary">Create draft</button>
           </div>
-          <label class="field" style="margin-top:12px"><span>Breach / Reference Context</span><input type="text" id="er-context" class="text-input" placeholder="e.g., 2023 breach exposure notice" /></label>
-          <div class="form-footer"><button type="submit" class="btn btn-volt">Generate &amp; Save Draft</button></div>
         </form>
-      </div>
 
-      <div class="panel">
-        <div class="panel-header"><div><h3 class="panel-title">Saved Requests &amp; 30-Day Tracker</h3></div></div>
-        <div id="erasure-list"></div>
-      </div>
+        <h3 class="list-heading">Saved requests</h3>
+        <div id="erasure-list" class="group-list"></div>
 
-      <div class="panel">
-        <div class="panel-header"><div><h3 class="panel-title">Official Deletion &amp; Privacy Portal Directory</h3><p class="panel-desc">Verified public account-closure pages for major Indian &amp; global platforms.</p></div></div>
-        <div class="finding-grid" id="erasure-directory"></div>
+        <h3 class="list-heading">Account deletion pages</h3>
+        <div id="erasure-directory" class="group-list"></div>
       </div>
     </section>
 
-    <!-- VIEW 5: HISTORY -->
+    <!-- HISTORY -->
     <section class="view" id="view-history">
-      <div class="panel">
-        <div class="panel-header">
-          <div><h2 class="panel-title">Local Scan Archive</h2><p class="panel-desc">Stored locally in SQLite WAL (<code>data/tracelens.db</code>).</p></div>
-          <div class="panel-actions">
-            <input type="search" id="history-search" class="text-input sm" placeholder="Filter email, phone, type…" />
-            <button type="button" class="btn btn-ghost btn-sm" id="history-mask-toggle">Mask Targets</button>
-            <button type="button" class="btn btn-danger btn-sm" id="clear-history-btn">Clear All</button>
+      <div class="narrow">
+        <div class="section-head row-between">
+          <div>
+            <h1 class="section-title">History</h1>
+            <p class="section-sub">Stored locally on this computer.</p>
+          </div>
+          <div class="inline-actions">
+            <input type="search" id="history-search" class="input input-sm" placeholder="Filter" />
+            <button type="button" class="btn-subtle" id="history-mask-toggle">Mask</button>
+            <button type="button" class="btn-subtle danger" id="clear-history-btn">Clear</button>
           </div>
         </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Target</th><th>Type</th><th>Score</th><th>Breaches</th><th>Accounts</th><th>Status</th><th>Timestamp</th><th style="text-align:right">Actions</th></tr></thead>
-            <tbody id="history-tbody"><tr><td colspan="8" class="empty-cell">No scans yet.</td></tr></tbody>
-          </table>
-        </div>
+        <div id="history-list" class="group-list"></div>
       </div>
     </section>
 
-    <!-- VIEW 6: SETTINGS & CLI TOOLS -->
+    <!-- SETTINGS -->
     <section class="view" id="view-settings">
-      <div class="panel">
-        <div class="panel-header">
-          <div><h2 class="panel-title">Optional Free-Tier Keys</h2><p class="panel-desc">Core checks require zero keys. Saved locally to <code>.env</code> (mode <code>0600</code>, gitignored).</p></div>
-          <span class="badge badge-emerald">100% Free</span>
+      <div class="narrow">
+        <div class="section-head">
+          <h1 class="section-title">Settings</h1>
+          <p class="section-sub">Everything works free with no API keys. Optional free-tier keys are stored locally in <code>.env</code>.</p>
         </div>
+
         <form id="settings-form">
-          <div class="key-list" id="settings-key-list"></div>
-          <div class="divider"></div>
-          <h3 class="sub-heading">Runtime Defaults</h3>
-          <div class="settings-grid">
+          <h3 class="list-heading">Optional free-tier keys</h3>
+          <div id="settings-key-list" class="group-list"></div>
+
+          <h3 class="list-heading">Defaults</h3>
+          <div class="group-card form-grid">
             <label class="field">
-              <span>Default Phone Region</span>
-              <select id="set-phone-region" class="text-input">
-                <option value="IN" selected>IN (+91)</option>
-                <option value="US">US (+1)</option>
-                <option value="GB">GB (+44)</option>
-                <option value="CA">CA (+1)</option>
-                <option value="AU">AU (+61)</option>
-                <option value="DE">DE (+49)</option>
-                <option value="FR">FR (+33)</option>
-                <option value="SG">SG (+65)</option>
-                <option value="AE">AE (+971)</option>
-                <option value="JP">JP (+81)</option>
-                <option value="BR">BR (+55)</option>
+              <span>Phone region</span>
+              <select id="set-phone-region" class="input">
+                <option value="IN" selected>India (+91)</option>
+                <option value="US">United States (+1)</option>
+                <option value="GB">United Kingdom (+44)</option>
+                <option value="CA">Canada (+1)</option>
+                <option value="AU">Australia (+61)</option>
+                <option value="DE">Germany (+49)</option>
+                <option value="FR">France (+33)</option>
+                <option value="SG">Singapore (+65)</option>
+                <option value="AE">UAE (+971)</option>
+                <option value="JP">Japan (+81)</option>
+                <option value="BR">Brazil (+55)</option>
               </select>
             </label>
-            <label class="field"><span>Module Timeout (s)</span><input type="number" id="set-timeout" class="text-input mono" min="5" max="90" /></label>
-            <label class="field"><span>Cache TTL (min, 0=off)</span><input type="number" id="set-cache-ttl" class="text-input mono" min="0" max="1440" /></label>
-            <label class="field"><span>Holehe Timeout (s)</span><input type="number" id="set-holehe-timeout" class="text-input mono" min="8" max="90" /></label>
-            <label class="field"><span>Holehe Concurrency</span><input type="number" id="set-holehe-concurrency" class="text-input mono" min="1" max="30" /></label>
+            <label class="field"><span>Timeout (s)</span><input type="number" id="set-timeout" class="input" min="5" max="90" /></label>
+            <label class="field"><span>Cache TTL (min)</span><input type="number" id="set-cache-ttl" class="input" min="0" max="1440" /></label>
+            <label class="field"><span>Holehe timeout (s)</span><input type="number" id="set-holehe-timeout" class="input" min="8" max="90" /></label>
+            <label class="field"><span>Holehe concurrency</span><input type="number" id="set-holehe-concurrency" class="input" min="1" max="30" /></label>
           </div>
-          <div class="form-footer">
-            <button type="submit" class="btn btn-volt">Save Settings</button>
-            <button type="button" class="btn btn-ghost" id="clear-cache-btn">Clear Cache (<span id="cache-count-label">0</span>)</button>
+          <div class="form-row-end" style="margin-top:14px">
+            <button type="button" class="btn-subtle" id="clear-cache-btn">Clear cache (<span id="cache-count-label">0</span>)</button>
+            <button type="submit" class="btn-primary">Save</button>
           </div>
         </form>
-      </div>
 
-      <div class="panel">
-        <div class="panel-header">
-          <div><h2 class="panel-title">Open-Source Linux / CLI Tools</h2><p class="panel-desc">Executed safely via <code>exec</code> (never shell interpolation). Missing optional tools degrade cleanly.</p></div>
-          <span class="badge badge-volt" id="tools-summary-badge">Checking…</span>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Tool</th><th>Status</th><th>Purpose</th><th>Binary / Hint</th></tr></thead>
-            <tbody id="tools-tbody"><tr><td colspan="4" class="empty-cell">Detecting CLI tools…</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+        <h3 class="list-heading">Installed tools</h3>
+        <div id="tools-list" class="group-list"></div>
 
-    <!-- VIEW 7: ABOUT & ETHICS -->
-    <section class="view" id="view-about">
-      <div class="about-grid">
-        <div class="panel">
-          <h2 class="panel-title">Methodology: OSINT (Not OCSP)</h2>
-          <p class="body-text"><strong>OSINT (Open-Source Intelligence)</strong> gathers publicly available information tied to an email or phone number. <em>OCSP (Online Certificate Status Protocol)</em> checks TLS certificate revocation.</p>
-          <ul class="bullet-list">
-            <li><strong>No fabricated data:</strong> Rate-limited, timed-out, or unconfigured sources report their exact status explicitly.</li>
-            <li><strong>Zero plaintext secrets:</strong> Breach, infostealer, and CSV audit flows discard password values immediately.</li>
-            <li><strong>Safe checks:</strong> Holehe runs with <code>nopasswordrecovery</code>; no CAPTCHA bypasses or auth circumvention.</li>
-          </ul>
-        </div>
-        <div class="panel">
-          <h2 class="panel-title">Ethical &amp; Legal Use (India Focus)</h2>
-          <div class="callout-info">Use strictly on your own accounts or with explicit permission. Governed in India by the <strong>IT Act, 2000</strong> (§43, §66, §72A) and the <strong>DPDP Act, 2023</strong>.</div>
-          <ul class="bullet-list">
-            <li><strong>India-first telecom &amp; domains:</strong> Defaults to <code>+91</code>, IST timezone, MNP notes (Airtel/Jio/Vi/BSNL), and direct NIXI WHOIS for <code>.in</code> / <code>.ac.in</code> domains.</li>
-            <li><strong>Official portals:</strong> Sanchar Saathi (<code>sancharsaathi.gov.in</code>), TRAI, and Cyber Crime Helpline <strong>1930</strong> (<code>cybercrime.gov.in</code>).</li>
-          </ul>
+        <h3 class="list-heading">About</h3>
+        <div class="group-card prose-card">
+          <p><strong>TraceLens</strong> uses <strong>OSINT</strong> (Open-Source Intelligence) rather than OCSP (certificate revocation). It reports rate limits and gaps honestly, discards passwords immediately, and never bypasses authentication or CAPTCHAs.</p>
+          <p class="muted">Use only on accounts you own or have permission to assess (India’s IT Act, 2000 &amp; DPDP Act, 2023). For cyber fraud in India, visit <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a> (helpline 1930) or <a href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener noreferrer">sancharsaathi.gov.in</a>.</p>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Bottom Broadcast Status Dock -->
-  <footer class="hud-bot">
-    <div class="hud-bot-left mono">
-      <span class="tl-v">TL</span>
-      <span id="hud-status-text">LOCALHOST · 127.0.0.1:8000 · ZERO PAID APIS</span>
-    </div>
-    <div class="hud-bot-right">
-      <span class="mono dim small hide-sm">Press <kbd>`</kbd> for Console</span>
-      <button type="button" class="cmd-trigger mono" id="cmd-toggle-btn">&gt;_ Console</button>
-    </div>
-  </footer>
-
-  <!-- Interactive Command Terminal Drawer -->
-  <aside class="cmd-drawer" id="cmd-drawer" aria-hidden="true" aria-label="Interactive OSINT command console">
-    <div class="cmd-head mono">
-      <span>tracelens@local — command console</span>
-      <div style="display:flex;gap:6px;align-items:center">
-        <button type="button" class="tm-pill" data-tm-cmd="help">help</button>
-        <button type="button" class="tm-pill" data-tm-cmd="tools">tools</button>
-        <button type="button" class="tm-pill" data-tm-cmd="health">health</button>
-        <button type="button" class="tm-close" id="cmd-close-btn" aria-label="Close console">Esc</button>
-      </div>
-    </div>
-    <div class="tm-shell mono" id="tm-shell">
-      <div class="tm-lines" id="tm-lines"></div>
-      <div class="tm-prompt">
-        <span class="tm-ps">tracelens@local:~$</span>
-        <input type="text" id="tm-input" class="tm-input" autocomplete="off" spellcheck="false" placeholder="type 'help' or 'scan +919820098200'" />
-      </div>
-    </div>
-  </aside>
-
   <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
-
-  <script src="/static/motion.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
