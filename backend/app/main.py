@@ -11,7 +11,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .config import BUNDLE_DIR, get_settings, reload_settings, write_env_updates
-from .models import IdentifierType, ScanRequest, SettingsUpdate
+from .csv_audit import audit_domains_against_breaches
+from .erasure import build_erasure_draft, list_service_directory, make_mailto_url
+from .models import (
+    ErasureDraftRequest,
+    ErasureStatusUpdate,
+    IdentifierType,
+    ScanRequest,
+    SettingsUpdate,
+    utc_now_iso,
+)
 from .modules.cli_utils import resolve_binary
 from .normalize import detect_identifier_type, normalize_target
 from .orchestrator import ScanOrchestrator
@@ -62,11 +71,12 @@ async def health():
     return {
         "status": "ok",
         "app": s.app_name,
-        "version": s.app_version,
+        "version": "2.0.0",
         "pricing_model": "100% Free — No paid APIs",
         "email_modules": len(orchestrator.list_modules(IdentifierType.EMAIL)),
         "phone_modules": len(orchestrator.list_modules(IdentifierType.PHONE)),
         "cache_entries": storage.cache_count(),
+        "erasure_requests": len(storage.list_erasure_requests(limit=500)),
     }
 
 
@@ -315,6 +325,78 @@ async def update_settings(payload: SettingsUpdate):
 async def clear_cache():
     removed = storage.clear_cache()
     return {"cleared_entries": removed}
+
+
+# --- DPDP Act 2023 / GDPR / CCPA Erasure Request Studio (Human-in-the-Loop) ---
+
+class DomainAuditRequest(BaseModel):
+    csv_or_domains: str
+    force_refresh: bool = False
+
+
+@app.get("/api/erasure/directory")
+async def erasure_directory():
+    return {"services": list_service_directory()}
+
+
+@app.get("/api/erasure/requests")
+async def list_erasure():
+    items = storage.list_erasure_requests()
+    for it in items:
+        it["mailto_url"] = make_mailto_url(it)
+    return {"requests": items}
+
+
+@app.post("/api/erasure/requests")
+async def create_erasure(payload: ErasureDraftRequest):
+    draft = build_erasure_draft(
+        scan_id=payload.scan_id,
+        service_name=payload.service_name,
+        service_domain=payload.service_domain,
+        target_identifier=payload.target_identifier,
+        framework=payload.framework,
+        breach_context=payload.breach_context,
+        recipient_email=payload.recipient_email,
+        requester_name=payload.requester_name,
+    )
+    storage.save_erasure_request(draft)
+    draft["mailto_url"] = make_mailto_url(draft)
+    return draft
+
+
+@app.patch("/api/erasure/requests/{req_id}")
+async def update_erasure(req_id: str, payload: ErasureStatusUpdate):
+    updated = storage.update_erasure_status(
+        req_id, payload.status, payload.notes, utc_now_iso()
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Erasure request not found.")
+    updated["mailto_url"] = make_mailto_url(updated)
+    return updated
+
+
+@app.delete("/api/erasure/requests/{req_id}")
+async def delete_erasure(req_id: str):
+    if not storage.delete_erasure_request(req_id):
+        raise HTTPException(status_code=404, detail="Erasure request not found.")
+    return {"deleted": True}
+
+
+# --- User-Consented Browser Login CSV Breach Audit (Passwords Immediately Discarded) ---
+
+@app.post("/api/audit/domains")
+async def audit_domains(payload: DomainAuditRequest):
+    try:
+        return await audit_domains_against_breaches(
+            payload.csv_or_domains, storage, force_refresh=payload.force_refresh
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Failed to fetch public breach catalog: {type(exc).__name__}",
+        ) from exc
 
 
 # Serve static frontend assets

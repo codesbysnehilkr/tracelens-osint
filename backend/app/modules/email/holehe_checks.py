@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import asyncio
 from types import SimpleNamespace
 
-import httpx
-import trio
-
 from ..base import BaseCollector, CollectorContext
+from ..trio_runner import run_trio_checks
 from ...models import (
     AuthTier,
     Confidence,
@@ -38,44 +35,6 @@ def _load_holehe_functions() -> list:
     return _CACHED_FUNCTIONS
 
 
-async def _run_holehe_trio(email: str, timeout_s: int, concurrency: int) -> dict:
-    funcs = _load_holehe_functions()
-    out: list[dict] = []
-    errors = 0
-    limiter = trio.CapacityLimiter(max(1, concurrency))
-
-    async def worker(fn, client):
-        nonlocal errors
-        async with limiter:
-            try:
-                await fn(email, client, out)
-            except Exception:
-                errors += 1
-
-    limits = httpx.Limits(max_connections=max(8, concurrency), max_keepalive_connections=concurrency)
-    client_timeout = httpx.Timeout(8.0, connect=5.0)
-    timed_out = False
-
-    async with httpx.AsyncClient(limits=limits, timeout=client_timeout, follow_redirects=True) as client:
-        with trio.move_on_after(timeout_s) as cancel_scope:
-            async with trio.open_nursery() as nursery:
-                for fn in funcs:
-                    nursery.start_soon(worker, fn, client)
-        if cancel_scope.cancelled_caught:
-            timed_out = True
-
-    return {
-        "results": out,
-        "errors": errors,
-        "total_modules": len(funcs),
-        "timed_out": timed_out,
-    }
-
-
-def _run_holehe_sync(email: str, timeout_s: int, concurrency: int) -> dict:
-    return trio.run(_run_holehe_trio, email, timeout_s, concurrency)
-
-
 class HoleheCollector(BaseCollector):
     id = "email_holehe"
     name = "Service Registration Checks (Holehe)"
@@ -90,11 +49,13 @@ class HoleheCollector(BaseCollector):
     )
 
     async def run(self, target: NormalizedTarget, ctx: CollectorContext) -> ModuleResult:
-        raw = await asyncio.to_thread(
-            _run_holehe_sync,
-            target.normalized,
-            ctx.settings.holehe_timeout_seconds,
-            ctx.settings.holehe_concurrency,
+        email = target.normalized
+        funcs = _load_holehe_functions()
+        raw = await run_trio_checks(
+            funcs,
+            lambda fn, client, out: fn(email, client, out),
+            timeout_s=ctx.settings.holehe_timeout_seconds,
+            concurrency=ctx.settings.holehe_concurrency,
         )
 
         results: list[dict] = raw["results"]

@@ -1,11 +1,7 @@
 from __future__ import annotations
 
-import asyncio
-
-import httpx
-import trio
-
 from ..base import BaseCollector, CollectorContext
+from ..trio_runner import run_trio_checks
 from ...models import (
     AuthTier,
     Confidence,
@@ -27,41 +23,6 @@ def _load_ignorant_functions() -> list:
         modules = import_submodules("ignorant.modules")
         _CACHED_IGNORANT_FUNCS = get_functions(modules)
     return _CACHED_IGNORANT_FUNCS
-
-
-async def _run_ignorant_trio(national_number: str, country_code_digits: str, timeout_s: int) -> dict:
-    funcs = _load_ignorant_functions()
-    out: list[dict] = []
-    errors = 0
-    timed_out = False
-
-    async def worker(fn, client):
-        nonlocal errors
-        try:
-            await fn(national_number, country_code_digits, client, out)
-        except Exception:
-            errors += 1
-
-    limits = httpx.Limits(max_connections=8, max_keepalive_connections=6)
-    client_timeout = httpx.Timeout(8.0, connect=5.0)
-    async with httpx.AsyncClient(limits=limits, timeout=client_timeout, follow_redirects=True) as client:
-        with trio.move_on_after(timeout_s) as scope:
-            async with trio.open_nursery() as nursery:
-                for fn in funcs:
-                    nursery.start_soon(worker, fn, client)
-        if scope.cancelled_caught:
-            timed_out = True
-
-    return {
-        "results": out,
-        "errors": errors,
-        "total_modules": len(funcs),
-        "timed_out": timed_out,
-    }
-
-
-def _run_ignorant_sync(national_number: str, country_code_digits: str, timeout_s: int) -> dict:
-    return trio.run(_run_ignorant_trio, national_number, country_code_digits, timeout_s)
 
 
 class IgnorantCollector(BaseCollector):
@@ -87,11 +48,12 @@ class IgnorantCollector(BaseCollector):
             )
 
         try:
-            raw = await asyncio.to_thread(
-                _run_ignorant_sync,
-                nat_num,
-                cc,
-                min(16, ctx.settings.module_timeout_seconds),
+            funcs = _load_ignorant_functions()
+            raw = await run_trio_checks(
+                funcs,
+                lambda fn, client, out: fn(nat_num, cc, client, out),
+                timeout_s=min(14, ctx.settings.module_timeout_seconds),
+                concurrency=6,
             )
         except ImportError:
             return self.make_result(

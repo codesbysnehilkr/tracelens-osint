@@ -8,6 +8,7 @@ from typing import Any, Callable, Optional
 import httpx
 
 from .config import get_settings
+from .correlator import build_identity_graph
 from .models import (
     AuthTier,
     FindingStatus,
@@ -34,13 +35,11 @@ from .modules.email.syntax_provider import SyntaxProviderCollector
 from .modules.email.tls_ocsp_cli import TlsOcspCliCollector
 from .modules.email.whois_cli import WhoisCliCollector
 from .modules.email.xposedornot import XposedOrNotCollector
-from .modules.phone.abstract_phone import AbstractPhoneCollector
+from .modules.phone.carrier_api import build_carrier_collectors
 from .modules.phone.ignorant_checks import IgnorantCollector
-from .modules.phone.numverify import NumverifyCollector
 from .modules.phone.phone_exposure_links import PhoneExposureLinksCollector
 from .modules.phone.phoneinfoga_cli import PhoneInfogaCliCollector
 from .modules.phone.telecom_metadata import TelecomMetadataCollector
-from .modules.phone.veriphone import VeriphoneCollector
 from .scoring import compute_score_and_remediation
 from .storage import Storage
 
@@ -69,9 +68,7 @@ def build_registry() -> list[BaseCollector]:
         TelecomMetadataCollector(),
         IgnorantCollector(),
         PhoneInfogaCliCollector(),
-        VeriphoneCollector(),
-        AbstractPhoneCollector(),
-        NumverifyCollector(),
+        *build_carrier_collectors(),
         PhoneExposureLinksCollector(),
     ]
 
@@ -271,8 +268,8 @@ class ScanOrchestrator:
                 },
             )
 
-            limits = httpx.Limits(max_connections=20, max_keepalive_connections=10)
-            timeout = httpx.Timeout(settings.module_timeout_seconds, connect=7.0)
+            limits = httpx.Limits(max_connections=28, max_keepalive_connections=14)
+            timeout = httpx.Timeout(settings.module_timeout_seconds, connect=3.0)
             headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
 
             async with httpx.AsyncClient(
@@ -313,6 +310,9 @@ class ScanOrchestrator:
             )
             scan.module_results = module_results
             scan.findings = all_findings
+            scan.identity_graph = build_identity_graph(
+                target.normalized, target.target_type, all_findings, target.details
+            )
             scan.exposure_score = score
             scan.risk_level = risk_level
             scan.score_breakdown = breakdown

@@ -105,7 +105,9 @@
   /* Navigation & Theme */
   const VIEW_META = {
     scan: ["New Investigation", "Enter an email address or phone number to run free, live OSINT reconnaissance."],
-    results: ["Intelligence Report", "Live collector stream, exposure score breakdown, and pivot links."],
+    results: ["Intelligence Report", "Live collector stream, identity graph, exposure score breakdown, and pivot links."],
+    audit: ["Browser Domain Audit", "Compare your saved-login domains against public breaches (passwords discarded immediately)."],
+    erasure: ["DPDP / GDPR Erasure Studio", "Generate legally cited data-erasure drafts and track 30-day responses locally."],
     history: ["Scan History", "Search, re-open, export, or delete locally persisted SQLite assessments."],
     settings: ["Settings & Free Keys", "Optional free-tier keys and runtime rate limits. Zero paid APIs required."],
     about: ["About & Ethics", "OSINT methodology, honesty guarantees, and authorized-use notice."],
@@ -121,6 +123,10 @@
     $("#page-title").textContent = title;
     $("#page-subtitle").textContent = sub;
 
+    if (viewName === "erasure") {
+      loadErasureRequests();
+      loadErasureDirectory();
+    }
     if (viewName === "history") loadHistory();
     if (viewName === "settings") {
       loadSettings();
@@ -140,8 +146,14 @@
 
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    $("#theme-icon").textContent = theme === "dark" ? "☀" : "☾";
-    $("#theme-label").textContent = theme === "dark" ? "Switch to Light" : "Switch to Dark";
+    $("#theme-label").textContent = theme === "dark" ? "Archival Light" : "Obsidian Dark";
+    const icon = $("#theme-icon");
+    if (icon) {
+      icon.innerHTML =
+        theme === "dark"
+          ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+          : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+    }
   }
 
   /* API helpers */
@@ -481,7 +493,9 @@
     );
     const dorks = findings.filter((f) => f.category === "dork");
     const rems = scan.remediations || [];
+    const graph = scan.identity_graph || { nodes: [], edges: [], usernames: [], display_names: [], services: [], recovery_hints: [] };
 
+    $("#tc-graph").textContent = String((graph.nodes || []).length);
     $("#tc-breaches").textContent = String(breaches.length);
     $("#tc-accounts").textContent = String(accounts.length);
     $("#tc-infra").textContent = String(infra.length);
@@ -489,6 +503,7 @@
     $("#tc-remediation").textContent = String(rems.length);
 
     renderOverviewTab(scan, isRunning);
+    renderGraphTab(graph, scan);
     renderBreachesTab(breaches, scan);
     renderAccountsTab(accounts, scan);
     renderInfraTab(infra, scan);
@@ -582,6 +597,129 @@
     `;
   }
 
+  function renderGraphTab(graph, scan) {
+    const el = $("#tab-graph");
+    const nodes = graph.nodes || [];
+    const edges = graph.edges || [];
+    if (nodes.length <= 1) {
+      el.innerHTML = `<div class="empty-state">No correlated usernames, display names, services, or breaches were linked yet. Run a scan against a real email/phone to populate the graph.</div>`;
+      return;
+    }
+
+    const colorMap = {
+      target: "#22d3ee",
+      name: "#10b981",
+      handle: "#818cf8",
+      service: "#38bdf8",
+      breach: "#f43f5e",
+      recovery: "#f59e0b",
+      key: "#a78bfa",
+      location: "#14b8a6",
+    };
+
+    const W = 820;
+    const H = 500;
+    const cx = W / 2;
+    const cy = H / 2;
+    const nonRoot = nodes.filter((n) => n.id !== "target");
+    const coords = new Map();
+    coords.set("target", { x: cx, y: cy });
+
+    // Arrange non-root nodes in two clean concentric rings
+    const inner = nonRoot.slice(0, 14);
+    const outer = nonRoot.slice(14);
+    inner.forEach((n, i) => {
+      const a = (i / Math.max(1, inner.length)) * Math.PI * 2 - Math.PI / 2;
+      coords.set(n.id, { x: cx + Math.cos(a) * 145, y: cy + Math.sin(a) * 130 });
+    });
+    outer.forEach((n, i) => {
+      const a = (i / Math.max(1, outer.length)) * Math.PI * 2 - Math.PI / 2 + 0.18;
+      coords.set(n.id, { x: cx + Math.cos(a) * 295, y: cy + Math.sin(a) * 205 });
+    });
+
+    const linesSvg = edges
+      .map((e) => {
+        const s = coords.get(e.source);
+        const t = coords.get(e.target);
+        if (!s || !t) return "";
+        const dashed = e.relation === "possible_account" || e.relation === "prefix_lead" ? 'stroke-dasharray="4 4"' : "";
+        return `<line class="graph-edge" data-src="${esc(e.source)}" data-dst="${esc(e.target)}" x1="${s.x.toFixed(1)}" y1="${s.y.toFixed(1)}" x2="${t.x.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="rgba(148,163,184,0.34)" stroke-width="1.3" ${dashed}><title>${esc(e.relation)}</title></line>`;
+      })
+      .join("");
+
+    const nodesSvg = nodes
+      .map((n) => {
+        const pt = coords.get(n.id);
+        if (!pt) return "";
+        const col = colorMap[n.kind] || "#94a3b8";
+        const r = n.kind === "target" ? 22 : 11;
+        const short = n.label.length > 18 ? n.label.slice(0, 16) + "…" : n.label;
+        const lblY = pt.y + r + 13;
+        return `
+          <g class="graph-node" data-nid="${esc(n.id)}">
+            <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${r}" fill="${col}" fill-opacity="${n.kind === "target" ? "0.24" : "0.18"}" stroke="${col}" stroke-width="${n.kind === "target" ? "2.2" : "1.6"}">
+              <title>${esc(n.kind.toUpperCase())}: ${esc(n.label)} (${esc(n.confidence)})</title>
+            </circle>
+            <text x="${pt.x.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" fill="currentColor" font-size="${n.kind === "target" ? "11" : "10"}" font-family="ui-monospace,Menlo,monospace">${esc(short)}</text>
+          </g>`;
+      })
+      .join("");
+
+    const listChips = (title, items) =>
+      items && items.length
+        ? `<div class="panel" style="padding:14px 16px;margin-bottom:0"><div class="kv-label" style="margin-bottom:7px">${esc(title)} (${items.length})</div><div class="chip-row">${items.map((x) => `<span class="data-chip">${esc(x)}</span>`).join("")}</div></div>`
+        : "";
+
+    el.innerHTML = `
+      <div class="kpi-grid" style="margin-bottom:16px">
+        ${listChips("Usernames & Handles", graph.usernames) || `<div class="kpi-card"><span class="kpi-label">Usernames</span><strong class="kpi-val mono cyan">0</strong></div>`}
+        ${listChips("Display / Real Names", graph.display_names) || `<div class="kpi-card"><span class="kpi-label">Display Names</span><strong class="kpi-val mono emerald">0</strong></div>`}
+        ${listChips("Linked Services", graph.services) || `<div class="kpi-card"><span class="kpi-label">Linked Services</span><strong class="kpi-val mono cyan">0</strong></div>`}
+        ${listChips("Masked Recovery Hints", graph.recovery_hints) || `<div class="kpi-card"><span class="kpi-label">Recovery Hints</span><strong class="kpi-val mono amber">0</strong></div>`}
+      </div>
+      <div class="graph-wrap">
+        <svg viewBox="0 0 ${W} ${H}" class="graph-svg" role="img" aria-label="Identity correlation graph for ${esc(scan.target_normalized)}">
+          ${linesSvg}
+          ${nodesSvg}
+        </svg>
+        <div class="graph-legend">
+          ${Object.entries(colorMap).map(([k, c]) => `<span><i class="legend-dot" style="background:${c}"></i>${esc(k)}</span>`).join("")}
+          <span>Dashed edge = low-confidence derived lead</span>
+        </div>
+      </div>`;
+
+    // Interactive focus highlight on node hover
+    const nodeEls = el.querySelectorAll("g.graph-node");
+    const edgeEls = el.querySelectorAll("line.graph-edge");
+    nodeEls.forEach((g) => {
+      g.addEventListener("mouseenter", () => {
+        const id = g.dataset.nid;
+        const linked = new Set([id]);
+        edgeEls.forEach((ln) => {
+          const hit = ln.dataset.src === id || ln.dataset.dst === id;
+          ln.style.opacity = hit ? "1" : "0.12";
+          ln.style.stroke = hit ? "#f06418" : "rgba(148,163,184,0.34)";
+          if (hit) {
+            linked.add(ln.dataset.src);
+            linked.add(ln.dataset.dst);
+          }
+        });
+        nodeEls.forEach((other) => {
+          other.style.opacity = linked.has(other.dataset.nid) ? "1" : "0.22";
+        });
+      });
+      g.addEventListener("mouseleave", () => {
+        edgeEls.forEach((ln) => {
+          ln.style.opacity = "";
+          ln.style.stroke = "rgba(148,163,184,0.34)";
+        });
+        nodeEls.forEach((other) => {
+          other.style.opacity = "";
+        });
+      });
+    });
+  }
+
   function renderBreachesTab(breaches, scan) {
     const el = $("#tab-breaches");
     if (!breaches.length) {
@@ -612,10 +750,17 @@
             <p class="finding-summary">${esc(f.summary)}</p>
             ${classes ? `<div class="chip-row">${classes}</div>` : ""}
             ${renderKv(f.evidence)}
-            ${href ? `<a class="ext-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Source: ${esc(f.module_name)} ↗</a>` : ""}
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              ${href ? `<a class="ext-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Source: ${esc(f.module_name)} ↗</a>` : ""}
+              <button type="button" class="btn btn-ghost btn-xs" data-draft-erasure="${esc(f.title)}" data-draft-domain="${esc(f.evidence?.domain || "")}" data-draft-target="${esc(scan.target_normalized)}" data-draft-ctx="${esc(f.summary.slice(0, 140))}">Draft DPDP Erasure</button>
+            </div>
           </article>`;
       })
       .join("")}</div>`;
+
+    el.querySelectorAll("[data-draft-erasure]").forEach((btn) => {
+      btn.addEventListener("click", () => prefillErasure(btn.dataset.draftErasure, btn.dataset.draftDomain, btn.dataset.draftTarget, btn.dataset.draftCtx));
+    });
   }
 
   function renderAccountsTab(accounts, scan) {
@@ -921,6 +1066,203 @@
     }
   }
 
+  /* Browser Audit & DPDP Erasure Studio */
+  function prefillErasure(service, domain, target, context) {
+    switchView("erasure");
+    $("#er-service").value = service || "";
+    $("#er-domain").value = domain || "";
+    $("#er-target").value = target || "";
+    $("#er-context").value = context || "";
+    $("#er-service").scrollIntoView({ behavior: "smooth", block: "center" });
+    toast("Pre-filled DPDP erasure draft — review before saving/sending.", "info");
+  }
+
+  async function runDomainAudit() {
+    const raw = $("#audit-textarea").value.trim();
+    if (!raw) {
+      toast("Upload a CSV or paste at least one domain/URL.", "error");
+      return;
+    }
+    const btn = $("#run-audit-btn");
+    btn.disabled = true;
+    btn.textContent = "Checking Breach Catalog…";
+    try {
+      const res = await apiJson("/api/audit/domains", {
+        method: "POST",
+        body: JSON.stringify({
+          csv_or_domains: raw,
+          force_refresh: $("#audit-refresh-checkbox").checked,
+        }),
+      });
+      const wrap = $("#audit-results-wrap");
+      const matchesHtml = res.matches.length
+        ? `<div class="finding-grid">${res.matches
+            .map(
+              (m) => `
+              <article class="finding-card ${m.has_password_exposure ? "sev-high" : "sev-medium"}">
+                <div class="finding-top">
+                  <div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+                      <span class="badge ${m.has_password_exposure ? "badge-rose" : "badge-amber"}">${m.has_password_exposure ? "Password Exposed" : "Breach Match"}</span>
+                      <span class="badge badge-muted mono">${esc(m.breached_date)}</span>
+                    </div>
+                    <h4 class="finding-title">${esc(m.service_name)} (${esc(m.domain)})</h4>
+                  </div>
+                </div>
+                <div class="chip-row">${(m.exposed_data || []).map((c) => `<span class="data-chip">${esc(c)}</span>`).join("")}</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+                  ${safeUrl(m.delete_url) ? `<a class="btn btn-secondary btn-xs" href="${esc(safeUrl(m.delete_url))}" target="_blank" rel="noopener noreferrer">Official Delete Page ↗</a>` : ""}
+                  <button type="button" class="btn btn-ghost btn-xs" data-audit-draft="${esc(m.service_name)}" data-audit-dom="${esc(m.domain)}" data-audit-date="${esc(m.breached_date)}">Draft DPDP Erasure</button>
+                </div>
+              </article>`
+            )
+            .join("")}</div>`
+        : `<div class="empty-state">No saved-login domains matched the public breach catalog (${res.catalog_size} breaches checked).</div>`;
+
+      wrap.innerHTML = `
+        <div class="kpi-grid" style="margin-bottom:16px">
+          <div class="kpi-card"><span class="kpi-label">Unique Domains</span><strong class="kpi-val mono cyan">${res.domains_scanned}</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Breach Matches</span><strong class="kpi-val mono rose">${res.breached_matches}</strong></div>
+          <div class="kpi-card"><span class="kpi-label">No Match Found</span><strong class="kpi-val mono emerald">${res.clean_domains}</strong></div>
+          <div class="kpi-card"><span class="kpi-label">Catalog Size</span><strong class="kpi-val mono">${res.catalog_size}</strong></div>
+        </div>
+        ${matchesHtml}`;
+
+      wrap.querySelectorAll("[data-audit-draft]").forEach((b) => {
+        b.addEventListener("click", () =>
+          prefillErasure(
+            b.dataset.auditDraft,
+            b.dataset.auditDom,
+            state.activeScan?.target_normalized || "",
+            `Historical breach (${b.dataset.auditDate})`
+          )
+        );
+      });
+      toast(`Audited ${res.domains_scanned} unique domain(s) — ${res.breached_matches} match(es).`, "success");
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Check Domains Against Public Breaches";
+    }
+  }
+
+  async function loadErasureDirectory() {
+    const wrap = $("#erasure-directory");
+    if (!wrap) return;
+    try {
+      const data = await apiJson("/api/erasure/directory");
+      wrap.innerHTML = (data.services || [])
+        .map((s) => {
+          const delUrl = safeUrl(s.delete_url);
+          const privUrl = safeUrl(s.privacy_url);
+          return `
+            <article class="finding-card">
+              <h4 class="finding-title">${esc(s.name)}</h4>
+              <p class="finding-summary">${esc(s.note)}</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+                ${delUrl ? `<a class="btn btn-secondary btn-xs" href="${esc(delUrl)}" target="_blank" rel="noopener noreferrer">Delete Page ↗</a>` : ""}
+                ${privUrl ? `<a class="ext-link" href="${esc(privUrl)}" target="_blank" rel="noopener noreferrer">Privacy Policy ↗</a>` : ""}
+                <button type="button" class="btn btn-ghost btn-xs" data-dir-prefill="${esc(s.name)}" data-dir-dom="${esc(s.domain)}">Draft Email</button>
+              </div>
+            </article>`;
+        })
+        .join("");
+      wrap.querySelectorAll("[data-dir-prefill]").forEach((b) => {
+        b.addEventListener("click", () =>
+          prefillErasure(b.dataset.dirPrefill, b.dataset.dirDom, state.activeScan?.target_normalized || "", "")
+        );
+      });
+    } catch (err) {
+      wrap.innerHTML = `<div class="empty-inline">Failed to load directory: ${esc(err.message)}</div>`;
+    }
+  }
+
+  async function loadErasureRequests() {
+    const wrap = $("#erasure-list");
+    if (!wrap) return;
+    try {
+      const data = await apiJson("/api/erasure/requests");
+      const list = data.requests || [];
+      if (!list.length) {
+        wrap.innerHTML = `<div class="empty-inline">No saved erasure drafts yet. Use the form above or click "Draft DPDP Erasure" on any breach card.</div>`;
+        return;
+      }
+      wrap.innerHTML = list
+        .map((it) => {
+          const mailto = (it.mailto_url || "").startsWith("mailto:") ? it.mailto_url : "";
+          const delUrl = safeUrl(it.delete_url);
+          return `
+            <div class="erasure-card">
+              <div class="finding-top">
+                <div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+                    <span class="badge badge-cyan">${esc(it.framework.replace("_", " "))}</span>
+                    <span class="badge badge-indigo">${esc(it.status.replace("_", " "))}</span>
+                    <span class="mono small muted">Due: ${esc(it.follow_up_due || "—")}</span>
+                  </div>
+                  <strong>${esc(it.service_name)}</strong> · <span class="mono small">${esc(it.target_identifier)}</span>
+                </div>
+                <select class="text-input sm" style="flex:0 0 auto;min-width:140px" data-er-status="${esc(it.id)}">
+                  ${["drafted", "sent", "awaiting_reply", "follow_up", "removed", "rejected"]
+                    .map((st) => `<option value="${st}" ${it.status === st ? "selected" : ""}>${st.replace("_", " ")}</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <pre class="erasure-body mono">${esc(it.body)}</pre>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                ${mailto ? `<a class="btn btn-primary btn-xs" href="${esc(mailto)}">Open in Mail App ↗</a>` : ""}
+                <button type="button" class="btn btn-secondary btn-xs" data-er-copy="${esc(it.id)}">Copy Draft</button>
+                ${delUrl ? `<a class="btn btn-ghost btn-xs" href="${esc(delUrl)}" target="_blank" rel="noopener noreferrer">Official Delete Page ↗</a>` : ""}
+                <button type="button" class="btn btn-danger btn-xs" data-er-del="${esc(it.id)}">Delete</button>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      const byId = new Map(list.map((x) => [x.id, x]));
+      wrap.querySelectorAll("[data-er-status]").forEach((sel) => {
+        sel.addEventListener("change", async () => {
+          try {
+            await apiJson(`/api/erasure/requests/${encodeURIComponent(sel.dataset.erStatus)}`, {
+              method: "PATCH",
+              body: JSON.stringify({ status: sel.value }),
+            });
+            toast("Status updated", "success");
+            loadErasureRequests();
+          } catch (err) {
+            toast(err.message, "error");
+          }
+        });
+      });
+      wrap.querySelectorAll("[data-er-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const item = byId.get(btn.dataset.erCopy);
+          if (!item) return;
+          try {
+            await navigator.clipboard.writeText(`${item.subject}\n\n${item.body}`);
+            toast("Draft copied to clipboard", "success");
+          } catch {
+            toast("Clipboard copy blocked", "error");
+          }
+        });
+      });
+      wrap.querySelectorAll("[data-er-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await apiJson(`/api/erasure/requests/${encodeURIComponent(btn.dataset.erDel)}`, { method: "DELETE" });
+            toast("Draft deleted", "success");
+            loadErasureRequests();
+          } catch (err) {
+            toast(err.message, "error");
+          }
+        });
+      });
+    } catch (err) {
+      wrap.innerHTML = `<div class="empty-inline">Failed to load drafts: ${esc(err.message)}</div>`;
+    }
+  }
+
   /* Bind Events */
   function bindEvents() {
     $$(".nav-item").forEach((btn) => {
@@ -1034,6 +1376,37 @@
         await apiJson("/api/scans", { method: "DELETE" });
         toast("History cleared", "success");
         loadHistory();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+
+    // Browser CSV audit & Erasure Studio
+    $("#run-audit-btn").addEventListener("click", runDomainAudit);
+    $("#audit-file-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      $("#audit-file-label").textContent = file.name;
+      $("#audit-textarea").value = await file.text();
+    });
+    $("#erasure-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiJson("/api/erasure/requests", {
+          method: "POST",
+          body: JSON.stringify({
+            scan_id: state.activeScan?.id || null,
+            service_name: $("#er-service").value.trim(),
+            service_domain: $("#er-domain").value.trim() || null,
+            target_identifier: $("#er-target").value.trim(),
+            framework: $("#er-framework").value,
+            recipient_email: $("#er-recipient").value.trim() || null,
+            requester_name: $("#er-name").value.trim() || null,
+            breach_context: $("#er-context").value.trim() || null,
+          }),
+        });
+        toast("Erasure draft saved — review and launch in your mail app.", "success");
+        loadErasureRequests();
       } catch (err) {
         toast(err.message, "error");
       }

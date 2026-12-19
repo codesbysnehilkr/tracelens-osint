@@ -6,11 +6,14 @@ A local, GUI-based **OSINT (Open-Source Intelligence)** workbench for investigat
 
 ---
 
-## Key Features (India-First Focus)
+## Key Features (v2.0 — India-First Focus)
 
 - **Built for Indian Users & College Demos:** Defaults to **India (`IN`, `+91`)**—accepts raw 10-digit mobile (`9876543210`), `0`-prefixed (`09876543210`), `+91`, Indian STD landlines, and `1800` toll-free numbers. Shows `Asia/Kolkata (IST, UTC+5:30)`, annotates **Vi (Vodafone Idea)**, **Reliance Jio**, **Bharti Airtel**, and **BSNL** allocations with **Indian MNP (Mobile Number Portability)** notes, classifies **`.ac.in` / `.edu.in` / `.gov.in` / Rediffmail / Zoho India / Yahoo India**, and queries **NIXI (`whois.nixiregistry.in`)** directly for `.in` domains.
+- **Cross-Source Identity Correlation Graph:** Deterministically links observed `@handles`, display/real names, verified accounts, PGP keys, masked recovery hints, and breach disclosures into an interactive hover-highlighted SVG graph.
+- **DPDP Act 2023 / GDPR / CCPA Erasure Studio:** Human-in-the-loop legal erasure drafts citing **India's DPDP Act, 2023 (§12 & §13)**, curated official account-deletion/privacy portal directory, safe `mailto:` launch, and SQLite 30-day response tracker (`drafted` → `sent` → `awaiting_reply` → `follow_up` → `removed`).
+- **Browser Login CSV Domain Breach Audit:** Upload/paste Chrome, Brave, Edge, Firefox, or Bitwarden exports — **passwords, usernames, and notes are discarded immediately in memory**; only unique root domains are checked against the locally cached XposedOrNot public breaches catalog.
+- **Editorial Intelligence Dossier Theme:** Crisp 1px architectural grid, warm archival contrast (*Obsidian* dark & *Archival Light*), single signal-orange accent (`#f06418`), tabular monospace metrics, zero blurred blobs or glassmorphism, and full `prefers-reduced-motion` support.
 - **Official Indian Safety Pivots:** Links directly to **Sanchar Saathi** (`sancharsaathi.gov.in` — Chakshu fraud reporting & TAFCOP SIM audit), **TRAI**, **Truecaller Web**, and the **National Cyber Crime Portal** (`cybercrime.gov.in` / Helpline **1930**).
-- **Dark & Light Themes:** Modern *Obsidian* dark mode (default) and *Paper Analyst* light mode toggle, responsive layout, animated SVG Exposure Score gauge, and live Server-Sent Events (SSE) progress streaming.
 - **100% Free Architecture:** Every core check works out of the box with no API keys and zero paid plans. Optional free-tier API keys can be added inside the Settings screen to raise rate limits or enable live phone carrier lookups.
 - **Honest & Safe Reporting:**
   - Never fabricates results or treats rate-limited/unavailable sources as "clean."

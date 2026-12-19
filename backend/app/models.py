@@ -143,12 +143,53 @@ class ScanSummary(BaseModel):
     completed_at: Optional[str] = None
 
 
+class GraphNode(BaseModel):
+    id: str
+    kind: str  # target | name | handle | service | breach | recovery | key | location
+    label: str
+    confidence: str = "medium"
+    meta: dict[str, Any] = Field(default_factory=dict)
+
+
+class GraphEdge(BaseModel):
+    source: str
+    target: str
+    relation: str
+
+
+class IdentityGraph(BaseModel):
+    nodes: list[GraphNode] = Field(default_factory=list)
+    edges: list[GraphEdge] = Field(default_factory=list)
+    usernames: list[str] = Field(default_factory=list)
+    display_names: list[str] = Field(default_factory=list)
+    services: list[str] = Field(default_factory=list)
+    recovery_hints: list[str] = Field(default_factory=list)
+    secondary_handles: list[str] = Field(default_factory=list)
+
+
+class ErasureDraftRequest(BaseModel):
+    scan_id: Optional[str] = None
+    service_name: str = Field(..., min_length=1, max_length=120)
+    service_domain: Optional[str] = None
+    target_identifier: str = Field(..., min_length=3, max_length=254)
+    framework: str = Field(default="DPDP_2023", pattern="^(DPDP_2023|GDPR|CCPA)$")
+    breach_context: Optional[str] = None
+    recipient_email: Optional[str] = None
+    requester_name: Optional[str] = None
+
+
+class ErasureStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(drafted|sent|awaiting_reply|follow_up|removed|rejected)$")
+    notes: Optional[str] = None
+
+
 class ScanRecord(ScanSummary):
     normalized_details: dict[str, Any] = Field(default_factory=dict)
     score_breakdown: list[ScoreBreakdownItem] = Field(default_factory=list)
     remediations: list[RemediationItem] = Field(default_factory=list)
     module_results: list[ModuleResult] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
+    identity_graph: IdentityGraph = Field(default_factory=IdentityGraph)
     disclaimer: str = (
         "Authorized OSINT assessment only. Findings reflect publicly observable metadata, "
         "known breach-index disclosures, and indicative registration signals. Rate-limited or "

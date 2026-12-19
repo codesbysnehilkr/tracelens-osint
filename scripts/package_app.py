@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST_DIR = ROOT / "dist"
 APP_FOLDER = "TraceLens"
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 
 EXCLUDE_DIRS = {
     ".venv",

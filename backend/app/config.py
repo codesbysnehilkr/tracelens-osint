@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     holehe_concurrency: int = 12
 
     app_name: str = "TraceLens"
-    app_version: str = "1.0.0"
+    app_version: str = "2.0.0"
 
     def get_key_value(self, env_var: str | None) -> str:
         if not env_var:

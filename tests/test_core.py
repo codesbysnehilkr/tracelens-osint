@@ -426,3 +426,150 @@ async def test_india_first_defaults_and_enrichments(monkeypatch):
         wres = await whois_cli.WhoisCliCollector().run(acad, ctx)
         assert wres.status == FindingStatus.INFO
         assert captured["args"] == ["-h", "whois.nixiregistry.in", "iitb.ac.in"]
+
+
+def test_identity_graph_correlates_across_sources():
+    from backend.app.correlator import build_identity_graph
+
+    findings = [
+        Finding(
+            module_id="email_gravatar",
+            module_name="Gravatar",
+            category=FindingCategory.PROFILE,
+            status=FindingStatus.FOUND,
+            title="Gravatar",
+            summary="profile",
+            evidence={
+                "display_name": "Aarav Verma",
+                "location": "Chandigarh, India",
+                "verified_accounts": [{"service": "LinkedIn", "url": "https://linkedin.com/in/aarav"}],
+            },
+        ),
+        Finding(
+            module_id="email_github",
+            module_name="GitHub",
+            category=FindingCategory.PROFILE,
+            status=FindingStatus.FOUND,
+            title="GitHub",
+            summary="user",
+            evidence={"username": "aaravdev", "author_names": ["Aarav Verma"], "profile_url": "https://github.com/aaravdev"},
+        ),
+        Finding(
+            module_id="email_holehe",
+            module_name="Holehe",
+            category=FindingCategory.ACCOUNT,
+            status=FindingStatus.FOUND,
+            title="spotify.com",
+            summary="reg",
+            evidence={
+                "domain": "spotify.com",
+                "masked_recovery_email": "aa***@g***.com",
+                "metadata": {"FullName": "Aarav Verma"},
+            },
+        ),
+        Finding(
+            module_id="email_xposedornot",
+            module_name="XposedOrNot",
+            category=FindingCategory.BREACH,
+            status=FindingStatus.FOUND,
+            severity="high",
+            title="ExampleBreach",
+            summary="breach",
+            evidence={"breach_name": "ExampleBreach"},
+        ),
+    ]
+    graph = build_identity_graph(
+        "aarav@gmail.com", IdentifierType.EMAIL, findings, {"local_part": "aarav"}
+    )
+    assert "@aaravdev" in graph.usernames
+    assert "Aarav Verma" in graph.display_names
+    assert "spotify.com" in graph.services
+    assert "LinkedIn" in graph.services
+    assert "aa***@g***.com" in graph.recovery_hints
+    assert len(graph.nodes) >= 6
+    assert len(graph.edges) >= 6
+
+
+def test_dpdp_erasure_studio_and_tracker(tmp_path):
+    from backend.app.erasure import build_erasure_draft, list_service_directory, make_mailto_url
+
+    assert len(list_service_directory()) >= 10
+    draft = build_erasure_draft(
+        service_name="Truecaller",
+        target_identifier="+919820098200",
+        framework="DPDP_2023",
+        requester_name="Snehil Kumar",
+    )
+    assert "Digital Personal Data Protection (DPDP) Act, 2023" in draft["body"]
+    assert "Section 12" in draft["body"]
+    assert draft["delete_url"] == "https://www.truecaller.com/unlisting"
+    mailto = make_mailto_url(draft)
+    assert mailto.startswith("mailto:")
+
+    store = Storage(db_path=tmp_path / "erasure.db")
+    try:
+        store.save_erasure_request(draft)
+        assert len(store.list_erasure_requests()) == 1
+        upd = store.update_erasure_status(draft["id"], "sent", "Emailed grievance officer", "2026-12-19T00:00:00Z")
+        assert upd["status"] == "sent"
+        assert store.delete_erasure_request(draft["id"]) is True
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_csv_audit_strips_passwords_and_matches_breaches(tmp_path):
+    from backend.app.csv_audit import audit_domains_against_breaches, parse_domains_only
+
+    chrome_csv = (
+        "name,url,username,password,note\n"
+        "LinkedIn,https://www.linkedin.com/login,me@example.com,NEVER_STORE_PW_123,secret\n"
+        "IITB,https://portal.iitb.ac.in/auth,student,ANOTHER_SECRET_456,note\n"
+        "SafeSite,https://example-clean.co.in/,user,THIRD_SECRET_789,\n"
+    )
+    domains = parse_domains_only(chrome_csv)
+    assert domains == ["example-clean.co.in", "iitb.ac.in", "linkedin.com"]
+    assert "NEVER_STORE_PW_123" not in json.dumps(domains)
+
+    store = Storage(db_path=tmp_path / "audit.db")
+    try:
+        # Seed local breach catalog cache so test runs offline
+        store.set_cache(
+            "global:xposedornot:breaches_catalog_v1",
+            "xposedornot_catalog",
+            {
+                "items": [
+                    {
+                        "breach_id": "LinkedIn",
+                        "domain": "linkedin.com",
+                        "breached_date": "2012",
+                        "exposed_records": 164000000,
+                        "exposed_data": ["Emails", "Passwords"],
+                        "password_risk": "easytocrack",
+                    }
+                ]
+            },
+            ttl_minutes=60,
+        )
+        res = await audit_domains_against_breaches(chrome_csv, store)
+        serialized = json.dumps(res)
+        assert "NEVER_STORE_PW_123" not in serialized
+        assert "ANOTHER_SECRET_456" not in serialized
+        assert res["domains_scanned"] == 3
+        assert res["breached_matches"] == 1
+        assert res["matches"][0]["has_password_exposure"] is True
+    finally:
+        store.close()
+
+
+@pytest.mark.asyncio
+async def test_data_driven_carrier_collectors():
+    from backend.app.modules.phone.carrier_api import build_carrier_collectors
+
+    cols = build_carrier_collectors()
+    assert [c.id for c in cols] == ["phone_veriphone", "phone_abstract", "phone_numverify"]
+    async with httpx.AsyncClient() as client:
+        ctx = CollectorContext(client=client, settings=Settings())
+        for c in cols:
+            res = await c.run(normalize_phone("9820098200"), ctx)
+            assert res.status == FindingStatus.NEEDS_API_KEY
